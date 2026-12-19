@@ -1,8 +1,12 @@
 package com.atmosphere.engine
 
+import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.isSystemInDarkTheme
 import android.os.Build
 
 class MainActivity : ComponentActivity() {
@@ -38,6 +41,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun openWallpaperPreview(context: android.content.Context) {
+    try {
+        val intent = Intent(
+            android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER
+        ).apply {
+            putExtra(
+                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                ComponentName(
+                    context,
+                    AtmosphereWallpaperService::class.java
+                )
+            )
+        }
+
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        Toast.makeText(
+            context,
+            "Не удалось открыть установку обоев",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
 @Composable
 fun AtmosphereApp() {
     var tab by remember { mutableIntStateOf(0) }
@@ -48,6 +75,8 @@ fun AtmosphereApp() {
     var blur by remember { mutableStateOf(true) }
     var selectedScene by remember { mutableIntStateOf(0) }
 
+    val context = LocalContext.current
+    val scenes = listOf("Космос", "Горный пейзаж", "Океан", "Абстракция")
     val tabs = listOf("Главная", "Сцены", "Графика", "Настройки")
     val icons = listOf("⌂", "◈", "▦", "⚙")
 
@@ -79,9 +108,9 @@ fun AtmosphereApp() {
                         "Atmosfiks Build",
                         style = MaterialTheme.typography.headlineMedium
                     )
+
                     Text(
                         "Graphics Engine · 0.1.0",
-                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary
                     )
 
@@ -90,74 +119,83 @@ fun AtmosphereApp() {
                             Modifier.padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Состояние движка",
-                                style = MaterialTheme.typography.titleLarge)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.extraLarge,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        "  ГОТОВ  ",
-                                        modifier = Modifier.padding(6.dp),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                            Text("Базовый интерфейс запущен")
-                            FilledTonalButton(onClick = { tab = 1 }) {
-                                Text("Выбрать сцену")
+                            Text(
+                                "Живые обои",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+
+                            Text("Текущая сцена: Космос")
+
+                            Text(
+                                "Анимация работает, пока обои видимы. " +
+                                    "При блокировке экрана рендеринг приостанавливается."
+                            )
+
+                            Button(
+                                onClick = {
+                                    openWallpaperPreview(context)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Предпросмотр и установка")
                             }
                         }
                     }
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
-                            Text("Текущая конфигурация",
-                                style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Текущая конфигурация",
+                                style = MaterialTheme.typography.titleMedium
+                            )
                             Spacer(Modifier.height(12.dp))
                             Text("Частота кадров: ${fps.toInt()} FPS")
                             Text("Качество: ${quality.toInt() + 1}/3")
-                            Text("Адаптивное качество: ${if (adaptive) "Включено" else "Выключено"}")
+                            Text(
+                                "Адаптивное качество: " +
+                                    if (adaptive) "Включено" else "Выключено"
+                            )
                         }
                     }
 
-                    Text("Быстрые действия",
-                        style = MaterialTheme.typography.titleLarge)
-
                     FilledTonalButton(
-                        onClick = { tab = 2 },
+                        onClick = { tab = 1 },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Настроить графику")
+                        Text("Выбрать сцену")
                     }
                 }
 
                 1 -> {
-                    Text("Сцены", style = MaterialTheme.typography.headlineMedium)
-                    Text("Выбери оформление будущих живых обоев")
+                    Text(
+                        "Сцены",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
 
-                    listOf(
-                        "Космос",
-                        "Горный пейзаж",
-                        "Океан",
-                        "Абстракция"
-                    ).forEachIndexed { index, scene ->
+                    Text("Выбери оформление живых обоев.")
+
+                    scenes.forEachIndexed { index, scene ->
                         Card(
                             onClick = { selectedScene = index },
                             colors = CardDefaults.cardColors(
                                 containerColor =
                                     if (selectedScene == index)
                                         MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainer
+                                    else
+                                        MaterialTheme.colorScheme.surfaceContainer
                             )
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(18.dp),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(scene, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    scene,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 RadioButton(
                                     selected = selectedScene == index,
                                     onClick = { selectedScene = index }
@@ -165,35 +203,69 @@ fun AtmosphereApp() {
                             }
                         }
                     }
-                    Text("Выбранная сцена: ${listOf("Космос", "Горы", "Океан", "Абстракция")[selectedScene]}")
-                    Text("Предпросмотр и 3D-рендерер появятся на следующем этапе.")
+
+                    Text("Выбрана сцена: ${scenes[selectedScene]}")
+
+                    if (selectedScene == 0) {
+                        Text("Сцена «Космос» уже доступна для установки.")
+                        Button(
+                            onClick = {
+                                openWallpaperPreview(context)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Установить сцену")
+                        }
+                    } else {
+                        Text(
+                            "Эта сцена пока находится в разработке. " +
+                                "Сейчас доступна только сцена «Космос»."
+                        )
+                    }
                 }
 
                 2 -> {
-                    Text("Графика", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        "Графика",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
-                            Text("Частота кадров",
-                                style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Целевая частота кадров",
+                                style = MaterialTheme.typography.titleMedium
+                            )
                             Text("${fps.toInt()} FPS")
+
                             Slider(
                                 value = fps,
                                 onValueChange = { fps = it },
                                 valueRange = 30f..120f,
                                 steps = 2
                             )
-                            Text("Доступные значения: 30, 60, 90 и 120 FPS")
+
+                            Text(
+                                "Настройка пока сохраняется в интерфейсе. " +
+                                    "Подключение к рендереру будет следующим этапом."
+                            )
                         }
                     }
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
-                            Text("Качество графики",
-                                style = MaterialTheme.typography.titleMedium)
                             Text(
-                                listOf("Низкое", "Среднее", "Высокое")[quality.toInt()]
+                                "Качество графики",
+                                style = MaterialTheme.typography.titleMedium
                             )
+                            Text(
+                                listOf(
+                                    "Низкое",
+                                    "Среднее",
+                                    "Высокое"
+                                )[quality.toInt()]
+                            )
+
                             Slider(
                                 value = quality,
                                 onValueChange = { quality = it },
@@ -215,12 +287,17 @@ fun AtmosphereApp() {
                 }
 
                 3 -> {
-                    Text("Настройки", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        "Настройки",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
-                            Text("Atmosfiks Build",
-                                style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Atmosfiks Build",
+                                style = MaterialTheme.typography.titleLarge
+                            )
                             Text("Версия 0.1.0")
                             Text("Material You · Material 3")
                         }
@@ -228,9 +305,14 @@ fun AtmosphereApp() {
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
-                            Text("О приложении",
-                                style = MaterialTheme.typography.titleMedium)
-                            Text("Atmosphere Engine — процедурный графический движок для Android.")
+                            Text(
+                                "О приложении",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                "Atmosphere Engine — графический движок " +
+                                    "живых обоев для Android."
+                            )
                         }
                     }
                 }
@@ -247,11 +329,17 @@ fun SettingSwitch(
 ) {
     Card {
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium
+            )
+
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange
