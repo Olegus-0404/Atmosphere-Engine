@@ -14,9 +14,14 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import com.atmosphere.engine.core.Background
 import com.atmosphere.engine.core.DefaultBackgroundLayer
+import com.atmosphere.engine.core.ImageLoader
 import com.atmosphere.engine.core.LayerStack
+import com.atmosphere.engine.core.MediaStorage
+import com.atmosphere.engine.core.PhotoLayer
 import com.atmosphere.engine.core.SettingsStore
+import com.atmosphere.engine.core.SourceType
 
 class AtmosphereWallpaperService : WallpaperService() {
 
@@ -35,7 +40,13 @@ class AtmosphereWallpaperService : WallpaperService() {
         private var running = false
         private var screenOn = true
         private var receiverRegistered = false
+        private var released = false
         private var lastFrameMs = 0L
+
+        private var surfaceW = 0
+        private var surfaceH = 0
+        private var loadedVersion = Long.MIN_VALUE
+        private var loadedType = SourceType.NONE
 
         private val powerManager =
             getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -113,7 +124,9 @@ class AtmosphereWallpaperService : WallpaperService() {
 
             settingsListener = store.registerListener {
                 handler.post {
+                    if (released) return@post
                     config = store.load()
+                    reloadSource()
                     updateRendering()
                 }
             }
@@ -131,7 +144,18 @@ class AtmosphereWallpaperService : WallpaperService() {
             height: Int
         ) {
             super.onSurfaceChanged(holder, format, width, height)
+
+            val sizeChanged = width != surfaceW || height != surfaceH
+            surfaceW = width
+            surfaceH = height
             stack.onSizeChanged(width, height)
+
+            if (sizeChanged) {
+                // Размер поверхности изменился: перезагружаем источник
+                // с подходящим разрешением.
+                loadedVersion = Long.MIN_VALUE
+            }
+            reloadSource()
             updateRendering()
         }
 
@@ -146,6 +170,7 @@ class AtmosphereWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            released = true
             stopRendering()
 
             settingsListener?.let { store.unregisterListener(it) }
@@ -161,6 +186,56 @@ class AtmosphereWallpaperService : WallpaperService() {
 
             stack.release()
             super.onDestroy()
+        }
+
+        /**
+         * Загружает выбранный пользователем источник в фоне и подставляет
+         * его в стек слоёв. Если файл пропал или повреждён, возвращается
+         * нейтральный фон, а выбор сбрасывается.
+         */
+        private fun reloadSource() {
+            if (released || surfaceW <= 0 || surfaceH <= 0) return
+
+            val source = store.loadSource()
+            if (source.version == loadedVersion && source.type == loadedType) return
+
+            loadedVersion = source.version
+            loadedType = source.type
+
+            when (source.type) {
+                SourceType.PHOTO -> {
+                    val file = MediaStorage.fileFor(applicationContext, source.fileName)
+                    val width = surfaceW
+                    val height = surfaceH
+                    val requested = source.version
+
+                    Background.run {
+                        val bitmap = file?.let {
+                            ImageLoader.decodeForSurface(it, width, height)
+                        }
+
+                        Background.post {
+                            if (released || requested != loadedVersion) {
+                                bitmap?.recycle()
+                                return@post
+                            }
+
+                            if (bitmap != null) {
+                                stack.setSource(PhotoLayer(bitmap))
+                            } else {
+                                stack.setSource(DefaultBackgroundLayer())
+                                MediaStorage.clear(applicationContext)
+                            }
+                            updateRendering()
+                        }
+                    }
+                }
+
+                SourceType.NONE -> {
+                    stack.setSource(DefaultBackgroundLayer())
+                    updateRendering()
+                }
+            }
         }
 
         private fun canRender(): Boolean {

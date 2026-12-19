@@ -8,7 +8,10 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,15 +22,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -37,6 +43,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,16 +53,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.atmosphere.engine.core.AppIcon
+import com.atmosphere.engine.core.Background
 import com.atmosphere.engine.core.EngineConfig
 import com.atmosphere.engine.core.IconSwitcher
+import com.atmosphere.engine.core.ImageLoader
+import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.SettingsStore
+import com.atmosphere.engine.core.SourceType
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,6 +117,9 @@ fun AtmosphereApp() {
     val store = remember { SettingsStore(context) }
 
     var config by remember { mutableStateOf(store.load()) }
+    var source by remember { mutableStateOf(store.loadSource()) }
+    var preview by remember { mutableStateOf<ImageBitmap?>(null) }
+    var importing by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
@@ -116,8 +132,60 @@ fun AtmosphereApp() {
         store.save(newConfig)
     }
 
-    val tabs = listOf("Мои обои", "Графика", "Настройки")
-    val icons = listOf("⌂", "▦", "⚙")
+    // Состояние источника обновляется, если его изменил сервис обоев.
+    DisposableEffect(Unit) {
+        val listener = store.registerListener {
+            source = store.loadSource()
+        }
+        onDispose { store.unregisterListener(listener) }
+    }
+
+    // Предпросмотр фото загружается в фоне.
+    DisposableEffect(source.version, source.type) {
+        var cancelled = false
+
+        if (source.type == SourceType.PHOTO) {
+            val file = MediaStorage.fileFor(context, source.fileName)
+            Background.run {
+                val bitmap = file?.let { ImageLoader.decodePreview(it, 720) }
+                Background.post {
+                    if (cancelled) {
+                        bitmap?.recycle()
+                    } else {
+                        preview = bitmap?.asImageBitmap()
+                    }
+                }
+            }
+        } else {
+            preview = null
+        }
+
+        onDispose { cancelled = true }
+    }
+
+    val pickPhoto = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            importing = true
+            Background.run {
+                val ok = MediaStorage.importPhoto(context, uri)
+                Background.post {
+                    importing = false
+                    Toast.makeText(
+                        context,
+                        if (ok) "Фото выбрано"
+                        else "Не удалось открыть файл. Формат не поддерживается " +
+                            "или файл повреждён.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val tabs = listOf("Мои обои", "Фото", "Графика", "Настройки")
+    val icons = listOf("⌂", "▣", "▦", "⚙")
 
     Scaffold(
         bottomBar = {
@@ -157,16 +225,22 @@ fun AtmosphereApp() {
                                 "Живые обои",
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text("Источник: не выбран (нейтральный фон)")
                             Text(
-                                "Выбор фото и видео и погодные эффекты " +
-                                    "появятся на следующих этапах."
+                                "Источник: " +
+                                    if (source.type == SourceType.PHOTO) "фото"
+                                    else "не выбран (нейтральный фон)"
                             )
                             Button(
                                 onClick = { openWallpaperPreview(context) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Предпросмотр и установка")
+                            }
+                            FilledTonalButton(
+                                onClick = { tab = 1 },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Выбрать фото")
                             }
                         }
                     }
@@ -189,6 +263,85 @@ fun AtmosphereApp() {
                 }
 
                 1 -> {
+                    Text(
+                        "Фотографии",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val shot = preview
+
+                            if (source.type == SourceType.PHOTO && shot != null) {
+                                Image(
+                                    bitmap = shot,
+                                    contentDescription = "Предпросмотр фото",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(320.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                )
+                            } else if (source.type == SourceType.PHOTO) {
+                                Text("Загружаю предпросмотр…")
+                            } else {
+                                Text(
+                                    "Фото не выбрано. Выбери снимок: он станет " +
+                                        "основой живых обоев."
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    pickPhoto.launch(
+                                        PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                                        )
+                                    )
+                                },
+                                enabled = !importing,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    when {
+                                        importing -> "Загрузка…"
+                                        source.type == SourceType.PHOTO -> "Заменить фото"
+                                        else -> "Выбрать фото"
+                                    }
+                                )
+                            }
+
+                            if (source.type == SourceType.PHOTO) {
+                                OutlinedButton(
+                                    onClick = { MediaStorage.clear(context) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Убрать фото")
+                                }
+                            }
+
+                            FilledTonalButton(
+                                onClick = { openWallpaperPreview(context) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Предпросмотр и установка")
+                            }
+
+                            Text(
+                                "Выбранный файл копируется внутрь приложения, " +
+                                    "поэтому обои не пропадут, если оригинал " +
+                                    "удалить или переместить. Если живые обои " +
+                                    "уже установлены, новое фото применится " +
+                                    "сразу."
+                            )
+                        }
+                    }
+                }
+
+                2 -> {
                     Text(
                         "Графика и производительность",
                         style = MaterialTheme.typography.headlineMedium
@@ -252,7 +405,7 @@ fun AtmosphereApp() {
                     }
                 }
 
-                2 -> {
+                3 -> {
                     Text(
                         "Настройки",
                         style = MaterialTheme.typography.headlineMedium
@@ -305,7 +458,7 @@ fun AtmosphereApp() {
                                 "Atmosfiks Build",
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text("Версия 0.2.1")
+                            Text("Версия 0.3.0")
                             Text("Material You · Material 3")
                         }
                     }

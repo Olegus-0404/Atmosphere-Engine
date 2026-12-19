@@ -28,6 +28,33 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun loadSource(): SourceSettings {
+        val typeName = prefs.getString(KEY_SOURCE_TYPE, SourceType.NONE.name)
+            ?: SourceType.NONE.name
+        val type = try {
+            SourceType.valueOf(typeName)
+        } catch (e: IllegalArgumentException) {
+            SourceType.NONE
+        }
+        return SourceSettings(
+            type = type,
+            version = prefs.getLong(KEY_SOURCE_VERSION, 0L),
+            fileName = prefs.getString(KEY_SOURCE_FILE, null)
+        )
+    }
+
+    fun saveSource(source: SourceSettings) {
+        prefs.edit()
+            .putString(KEY_SOURCE_TYPE, source.type.name)
+            .putLong(KEY_SOURCE_VERSION, source.version)
+            .putString(KEY_SOURCE_FILE, source.fileName)
+            .apply()
+    }
+
+    fun clearSource() {
+        saveSource(SourceSettings())
+    }
+
     fun registerListener(
         onChange: () -> Unit
     ): SharedPreferences.OnSharedPreferenceChangeListener {
@@ -50,5 +77,8 @@ class SettingsStore(context: Context) {
         const val KEY_FPS = "target_fps"
         const val KEY_QUALITY = "quality"
         const val KEY_ADAPTIVE = "adaptive_quality"
+        const val KEY_SOURCE_TYPE = "source_type"
+        const val KEY_SOURCE_VERSION = "source_version"
+        const val KEY_SOURCE_FILE = "source_file"
     }
 }
