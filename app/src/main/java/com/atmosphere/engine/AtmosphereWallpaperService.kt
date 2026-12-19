@@ -5,18 +5,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
-import kotlin.math.sin
+import com.atmosphere.engine.core.DefaultBackgroundLayer
+import com.atmosphere.engine.core.LayerStack
+import com.atmosphere.engine.core.SettingsStore
 
 class AtmosphereWallpaperService : WallpaperService() {
 
@@ -25,13 +25,17 @@ class AtmosphereWallpaperService : WallpaperService() {
     inner class AtmosphereEngine : Engine() {
 
         private val handler = Handler(Looper.getMainLooper())
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val store = SettingsStore(applicationContext)
+        private val stack = LayerStack(DefaultBackgroundLayer())
+
+        private var config = store.load()
+        private var settingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
         private var visible = false
         private var running = false
         private var screenOn = true
-        private var phase = 0f
         private var receiverRegistered = false
+        private var lastFrameMs = 0L
 
         private val powerManager =
             getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -47,11 +51,7 @@ class AtmosphereWallpaperService : WallpaperService() {
                         stopRendering()
                     }
 
-                    Intent.ACTION_SCREEN_ON -> {
-                        screenOn = true
-                        updateRendering()
-                    }
-
+                    Intent.ACTION_SCREEN_ON,
                     Intent.ACTION_USER_PRESENT -> {
                         screenOn = true
                         updateRendering()
@@ -67,10 +67,21 @@ class AtmosphereWallpaperService : WallpaperService() {
                     return
                 }
 
+                val start = SystemClock.uptimeMillis()
+                val delta = if (lastFrameMs == 0L) 0L else start - lastFrameMs
+                lastFrameMs = start
+
+                stack.update(delta.coerceAtMost(100L), config)
                 drawFrame()
 
-                if (canRender()) {
-                    handler.postDelayed(this, 33L)
+                if (!running) return
+
+                if (stack.isAnimated && canRender()) {
+                    val spent = SystemClock.uptimeMillis() - start
+                    handler.postDelayed(
+                        this,
+                        (config.frameIntervalMs - spent).coerceAtLeast(1L)
+                    )
                 } else {
                     stopRendering()
                 }
@@ -98,8 +109,14 @@ class AtmosphereWallpaperService : WallpaperService() {
                 @Suppress("DEPRECATION")
                 registerReceiver(screenReceiver, filter)
             }
-
             receiverRegistered = true
+
+            settingsListener = store.registerListener {
+                handler.post {
+                    config = store.load()
+                    updateRendering()
+                }
+            }
         }
 
         override fun onVisibilityChanged(isVisible: Boolean) {
@@ -114,7 +131,13 @@ class AtmosphereWallpaperService : WallpaperService() {
             height: Int
         ) {
             super.onSurfaceChanged(holder, format, width, height)
+            stack.onSizeChanged(width, height)
             updateRendering()
+        }
+
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
+            super.onSurfaceRedrawNeeded(holder)
+            drawFrame()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
@@ -125,6 +148,9 @@ class AtmosphereWallpaperService : WallpaperService() {
         override fun onDestroy() {
             stopRendering()
 
+            settingsListener?.let { store.unregisterListener(it) }
+            settingsListener = null
+
             if (receiverRegistered) {
                 try {
                     unregisterReceiver(screenReceiver)
@@ -133,6 +159,7 @@ class AtmosphereWallpaperService : WallpaperService() {
                 receiverRegistered = false
             }
 
+            stack.release()
             super.onDestroy()
         }
 
@@ -145,10 +172,16 @@ class AtmosphereWallpaperService : WallpaperService() {
         }
 
         private fun updateRendering() {
-            if (canRender()) {
+            if (!canRender()) {
+                stopRendering()
+                return
+            }
+
+            if (stack.isAnimated) {
                 startRendering()
             } else {
                 stopRendering()
+                drawFrame()
             }
         }
 
@@ -156,6 +189,7 @@ class AtmosphereWallpaperService : WallpaperService() {
             if (running || !canRender()) return
 
             running = true
+            lastFrameMs = 0L
             handler.removeCallbacks(frame)
             handler.post(frame)
         }
@@ -174,7 +208,7 @@ class AtmosphereWallpaperService : WallpaperService() {
             try {
                 canvas = holder.lockCanvas()
                 if (canvas != null && canRender()) {
-                    renderScene(canvas)
+                    stack.draw(canvas, config)
                 }
             } catch (_: Exception) {
                 // Поверхность могла стать недоступной.
@@ -186,102 +220,6 @@ class AtmosphereWallpaperService : WallpaperService() {
                     }
                 }
             }
-        }
-
-        private fun renderScene(canvas: Canvas) {
-            val w = canvas.width.toFloat()
-            val h = canvas.height.toFloat()
-
-            if (w <= 0f || h <= 0f) return
-
-            val cx = w * 0.5f
-            val cy = h * 0.48f
-            val radius = w * 0.29f
-
-            canvas.drawColor(Color.rgb(5, 9, 25))
-
-            paint.shader = RadialGradient(
-                cx,
-                cy,
-                w * 0.9f,
-                intArrayOf(
-                    Color.rgb(34, 53, 105),
-                    Color.rgb(12, 20, 48),
-                    Color.rgb(5, 9, 25)
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-
-            canvas.drawRect(0f, 0f, w, h, paint)
-            paint.shader = null
-
-            // Звёзды
-            paint.color = Color.WHITE
-
-            for (i in 0 until 85) {
-                val x = (i * 137.5f) % w
-                val y = (i * 83.7f) % h
-
-                val twinkle = 0.35f + 0.65f *
-                    ((sin(phase + i) + 1f) / 2f)
-
-                paint.alpha = (twinkle * 210).toInt()
-
-                canvas.drawCircle(
-                    x,
-                    y,
-                    if (i % 7 == 0) 2f else 1f,
-                    paint
-                )
-            }
-
-            paint.alpha = 255
-
-            // Свечение планеты
-            paint.shader = RadialGradient(
-                cx,
-                cy,
-                radius * 1.8f,
-                intArrayOf(
-                    Color.argb(100, 100, 140, 255),
-                    Color.argb(35, 90, 110, 255),
-                    Color.TRANSPARENT
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-
-            canvas.drawCircle(cx, cy, radius * 1.8f, paint)
-            paint.shader = null
-
-            // Планета
-            paint.shader = RadialGradient(
-                cx - radius * 0.35f,
-                cy - radius * 0.4f,
-                radius * 1.6f,
-                intArrayOf(
-                    Color.rgb(140, 170, 230),
-                    Color.rgb(55, 83, 155),
-                    Color.rgb(15, 25, 65)
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
-
-            canvas.drawCircle(cx, cy, radius, paint)
-            paint.shader = null
-
-            // Атмосферный контур
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 3f
-            paint.color = Color.argb(130, 130, 180, 255)
-
-            canvas.drawCircle(cx, cy, radius, paint)
-
-            paint.style = Paint.Style.FILL
-
-            phase += 0.035f
         }
     }
 }
