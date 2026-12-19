@@ -1,6 +1,8 @@
 package com.atmosphere.engine
 
 import android.app.WallpaperManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -63,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import com.atmosphere.engine.core.AppIcon
 import com.atmosphere.engine.core.Background
 import com.atmosphere.engine.core.EngineConfig
+import com.atmosphere.engine.core.GpuInfo
+import com.atmosphere.engine.core.GpuProbe
 import com.atmosphere.engine.core.IconSwitcher
 import com.atmosphere.engine.core.ImageLoader
 import com.atmosphere.engine.core.MediaStorage
@@ -126,6 +130,8 @@ fun AtmosphereApp() {
         mutableFloatStateOf(config.quality.ordinal.toFloat())
     }
     var currentIcon by remember { mutableStateOf(IconSwitcher.current(context)) }
+    var gpu by remember { mutableStateOf<GpuInfo?>(null) }
+    var probing by remember { mutableStateOf(false) }
 
     fun apply(newConfig: EngineConfig) {
         config = newConfig
@@ -397,6 +403,77 @@ fun AtmosphereApp() {
                         }
                     }
 
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                "Видеоускоритель",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            val info = gpu
+                            if (info == null) {
+                                Text(
+                                    "Определи GPU, версию OpenGL ES и Vulkan " +
+                                        "устройства. Это нужно для выбора " +
+                                        "графического backend и совместимости " +
+                                        "с драйверами."
+                                )
+                            } else {
+                                Text(info.report())
+                            }
+
+                            Button(
+                                onClick = {
+                                    probing = true
+                                    Background.run {
+                                        val result = GpuProbe.probe(context)
+                                        Background.post {
+                                            gpu = result
+                                            probing = false
+                                        }
+                                    }
+                                },
+                                enabled = !probing,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    when {
+                                        probing -> "Определяю…"
+                                        info == null -> "Определить GPU"
+                                        else -> "Определить заново"
+                                    }
+                                )
+                            }
+
+                            if (info != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(
+                                            Context.CLIPBOARD_SERVICE
+                                        ) as ClipboardManager
+                                        clipboard.setPrimaryClip(
+                                            ClipData.newPlainText(
+                                                "GPU",
+                                                info.report()
+                                            )
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            "Отчёт скопирован",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Скопировать отчёт")
+                                }
+                            }
+                        }
+                    }
+
                     SettingSwitch(
                         "Адаптивное качество",
                         config.adaptiveQuality
@@ -458,7 +535,7 @@ fun AtmosphereApp() {
                                 "Atmosfiks Build",
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text("Версия 0.3.0")
+                            Text("Версия 0.3.1")
                             Text("Material You · Material 3")
                         }
                     }
