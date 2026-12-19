@@ -6,11 +6,12 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.Build
+import com.atmosphere.engine.R
 
-enum class GpuFamily(val label: String) {
-    ADRENO("Qualcomm Adreno"),
-    MALI("ARM Mali / Immortalis"),
-    OTHER("Другой")
+enum class GpuFamily(val labelRes: Int) {
+    ADRENO(R.string.family_adreno),
+    MALI(R.string.family_mali),
+    OTHER(R.string.family_other)
 }
 
 data class GpuInfo(
@@ -27,61 +28,58 @@ data class GpuInfo(
     val is64Bit: Boolean
 ) {
 
-    fun driverNote(): String {
+    fun driverNote(context: Context): String {
         return when (family) {
             GpuFamily.ADRENO -> {
                 val model = adrenoModel
                 when {
                     model == null ->
-                        "Модель Adreno не распознана. Совместимость с Turnip " +
-                            "неизвестна."
+                        context.getString(R.string.note_adreno_unknown)
                     model in 600..799 && is64Bit ->
-                        "Adreno $model относится к 6xx/7xx: для неё существует " +
-                            "драйвер Turnip. Подгрузка возможна только внутри " +
-                            "процесса приложения, без замены системного " +
-                            "драйвера. Для этого нужна нативная часть, она " +
-                            "будет добавлена отдельным шагом."
+                        context.getString(R.string.note_adreno_supported, model)
                     model >= 800 && is64Bit ->
-                        "Adreno $model: поддержка Turnip для этой серии " +
-                            "ограничена. Работает системный драйвер."
+                        context.getString(R.string.note_adreno_limited, model)
                     else ->
-                        "Для Adreno $model Turnip не подходит. Работает " +
-                            "системный драйвер."
+                        context.getString(R.string.note_adreno_unsupported, model)
                 }
             }
 
-            GpuFamily.MALI ->
-                "На Mali загрузка собственных драйверов обычному приложению " +
-                    "недоступна: рабочего аналога Turnip для неё нет. " +
-                    "Используется системный драйвер. Определение GPU и " +
-                    "проверка Vulkan для будущего backend сохранены."
-
-            GpuFamily.OTHER ->
-                "GPU не относится к Adreno и Mali. Используется системный " +
-                    "драйвер."
+            GpuFamily.MALI -> context.getString(R.string.note_mali)
+            GpuFamily.OTHER -> context.getString(R.string.note_other)
         }
     }
 
-    fun report(): String {
+    fun report(context: Context): String {
         val vulkan = when {
             vulkanVersion != null && vulkanLevel != null ->
-                "$vulkanVersion (уровень $vulkanLevel)"
+                context.getString(
+                    R.string.vulkan_with_level,
+                    vulkanVersion,
+                    vulkanLevel
+                )
             vulkanVersion != null -> vulkanVersion
-            else -> "не заявлен системой"
+            else -> context.getString(R.string.vulkan_not_declared)
         }
 
+        val familyText = context.getString(family.labelRes) +
+            (adrenoModel?.let { " $it" } ?: "")
+
         return buildString {
-            appendLine("GPU: $renderer")
-            appendLine("Производитель: $vendor")
-            appendLine("Семейство: ${family.label}" +
-                (adrenoModel?.let { " $it" } ?: ""))
-            appendLine("OpenGL ES: $glVersion")
-            appendLine("Vulkan: $vulkan")
-            appendLine("SoC: $soc")
-            appendLine("Android: API $androidSdk")
-            appendLine("ABI: ${abis.joinToString(", ")}")
+            appendLine(context.getString(R.string.gpu_line_gpu, renderer))
+            appendLine(context.getString(R.string.gpu_line_vendor, vendor))
+            appendLine(context.getString(R.string.gpu_line_family, familyText))
+            appendLine(context.getString(R.string.gpu_line_gles, glVersion))
+            appendLine(context.getString(R.string.gpu_line_vulkan, vulkan))
+            appendLine(context.getString(R.string.gpu_line_soc, soc))
+            appendLine(context.getString(R.string.gpu_line_android, androidSdk))
+            appendLine(
+                context.getString(
+                    R.string.gpu_line_abi,
+                    abis.joinToString(", ")
+                )
+            )
             appendLine()
-            append(driverNote())
+            append(driverNote(context))
         }
     }
 }
@@ -90,9 +88,10 @@ object GpuProbe {
 
     /** Вызывать из фонового потока. */
     fun probe(context: Context): GpuInfo {
-        var renderer = "не определён"
-        var vendor = "не определён"
-        var glVersion = "не определена"
+        val unknown = context.getString(R.string.value_unknown)
+        var renderer = unknown
+        var vendor = unknown
+        var glVersion = unknown
 
         try {
             val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -149,7 +148,7 @@ object GpuProbe {
                 // для всего процесса.
             }
         } catch (e: Exception) {
-            // Оставляем значения «не определён».
+            // Оставляем значения «не определено».
         }
 
         val lower = renderer.lowercase()

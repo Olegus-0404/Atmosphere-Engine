@@ -1,5 +1,6 @@
 package com.atmosphere.engine
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,9 +50,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,21 +62,32 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.atmosphere.engine.core.AppIcon
 import com.atmosphere.engine.core.Background
+import com.atmosphere.engine.core.DriverError
+import com.atmosphere.engine.core.DriverImportResult
+import com.atmosphere.engine.core.DriverInfo
+import com.atmosphere.engine.core.DriverManager
 import com.atmosphere.engine.core.EngineConfig
 import com.atmosphere.engine.core.GpuInfo
 import com.atmosphere.engine.core.GpuProbe
 import com.atmosphere.engine.core.IconSwitcher
 import com.atmosphere.engine.core.ImageLoader
+import com.atmosphere.engine.core.LocaleHelper
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -109,9 +122,30 @@ private fun openWallpaperPreview(context: Context) {
     } catch (e: Exception) {
         Toast.makeText(
             context,
-            "Не удалось открыть установку обоев",
+            context.getString(R.string.err_open_wallpaper_setup),
             Toast.LENGTH_LONG
         ).show()
+    }
+}
+
+private fun driverMessage(context: Context, result: DriverImportResult): String {
+    val driver = result.driver
+    if (driver != null) {
+        return context.getString(R.string.toast_driver_added, driver.name)
+    }
+
+    return when (result.error) {
+        DriverError.OPEN_FAILED -> context.getString(R.string.err_driver_open)
+        DriverError.NOT_ZIP -> context.getString(R.string.err_driver_not_zip)
+        DriverError.NO_META -> context.getString(R.string.err_driver_no_meta)
+        DriverError.BAD_META -> context.getString(R.string.err_driver_bad_meta)
+        DriverError.NO_LIBRARY -> context.getString(R.string.err_driver_no_library)
+        DriverError.BAD_ELF -> context.getString(R.string.err_driver_bad_elf)
+        DriverError.TOO_BIG -> context.getString(R.string.err_driver_too_big)
+        DriverError.MIN_API ->
+            context.getString(R.string.err_driver_min_api, result.minApi)
+        DriverError.EXTRACT_FAILED -> context.getString(R.string.err_driver_extract)
+        null -> context.getString(R.string.err_driver_extract)
     }
 }
 
@@ -124,7 +158,7 @@ fun AtmosphereApp() {
     var source by remember { mutableStateOf(store.loadSource()) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var importing by remember { mutableStateOf(false) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
         mutableFloatStateOf(config.quality.ordinal.toFloat())
@@ -132,10 +166,23 @@ fun AtmosphereApp() {
     var currentIcon by remember { mutableStateOf(IconSwitcher.current(context)) }
     var gpu by remember { mutableStateOf<GpuInfo?>(null) }
     var probing by remember { mutableStateOf(false) }
+    var drivers by remember { mutableStateOf<List<DriverInfo>>(emptyList()) }
+    var importingDriver by remember { mutableStateOf(false) }
+    var language by remember { mutableStateOf(store.loadLanguage()) }
 
     fun apply(newConfig: EngineConfig) {
         config = newConfig
         store.save(newConfig)
+    }
+
+    val versionName = remember {
+        try {
+            context.packageManager
+                .getPackageInfo(context.packageName, 0)
+                .versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
     }
 
     // Состояние источника обновляется, если его изменил сервис обоев.
@@ -144,6 +191,16 @@ fun AtmosphereApp() {
             source = store.loadSource()
         }
         onDispose { store.unregisterListener(listener) }
+    }
+
+    // Список драйверов читается в фоне.
+    DisposableEffect(Unit) {
+        var cancelled = false
+        Background.run {
+            val list = DriverManager.list(context)
+            Background.post { if (!cancelled) drivers = list }
+        }
+        onDispose { cancelled = true }
     }
 
     // Предпросмотр фото загружается в фоне.
@@ -180,9 +237,10 @@ fun AtmosphereApp() {
                     importing = false
                     Toast.makeText(
                         context,
-                        if (ok) "Фото выбрано"
-                        else "Не удалось открыть файл. Формат не поддерживается " +
-                            "или файл повреждён.",
+                        context.getString(
+                            if (ok) R.string.toast_photo_selected
+                            else R.string.toast_photo_failed
+                        ),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -190,7 +248,33 @@ fun AtmosphereApp() {
         }
     }
 
-    val tabs = listOf("Мои обои", "Фото", "Графика", "Настройки")
+    val pickDriver = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            importingDriver = true
+            Background.run {
+                val result = DriverManager.import(context, uri)
+                val list = DriverManager.list(context)
+                Background.post {
+                    importingDriver = false
+                    drivers = list
+                    Toast.makeText(
+                        context,
+                        driverMessage(context, result),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val tabs = listOf(
+        stringResource(R.string.tab_wallpapers),
+        stringResource(R.string.tab_photos),
+        stringResource(R.string.tab_graphics),
+        stringResource(R.string.tab_settings)
+    )
     val icons = listOf("⌂", "▣", "▦", "⚙")
 
     Scaffold(
@@ -218,7 +302,7 @@ fun AtmosphereApp() {
             when (tab) {
                 0 -> {
                     Text(
-                        "Мои обои",
+                        stringResource(R.string.title_wallpapers),
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -228,25 +312,30 @@ fun AtmosphereApp() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                "Живые обои",
+                                stringResource(R.string.card_live_wallpaper),
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                "Источник: " +
-                                    if (source.type == SourceType.PHOTO) "фото"
-                                    else "не выбран (нейтральный фон)"
+                                stringResource(
+                                    R.string.source_label,
+                                    stringResource(
+                                        if (source.type == SourceType.PHOTO)
+                                            R.string.source_photo
+                                        else R.string.source_none
+                                    )
+                                )
                             )
                             Button(
                                 onClick = { openWallpaperPreview(context) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Предпросмотр и установка")
+                                Text(stringResource(R.string.btn_preview_apply))
                             }
                             FilledTonalButton(
                                 onClick = { tab = 1 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Выбрать фото")
+                                Text(stringResource(R.string.btn_choose_photo))
                             }
                         }
                     }
@@ -254,15 +343,27 @@ fun AtmosphereApp() {
                     Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
-                                "Текущая конфигурация движка",
+                                stringResource(R.string.card_engine_config),
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Text("Частота кадров: ${config.targetFps} FPS")
-                            Text("Качество: ${config.quality.label}")
                             Text(
-                                "Адаптивное качество: " +
-                                    if (config.adaptiveQuality) "включено"
-                                    else "выключено"
+                                stringResource(
+                                    R.string.config_fps,
+                                    config.targetFps
+                                )
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.config_quality,
+                                    stringResource(config.quality.labelRes)
+                                )
+                            )
+                            Text(
+                                stringResource(
+                                    if (config.adaptiveQuality)
+                                        R.string.config_adaptive_on
+                                    else R.string.config_adaptive_off
+                                )
                             )
                         }
                     }
@@ -270,7 +371,7 @@ fun AtmosphereApp() {
 
                 1 -> {
                     Text(
-                        "Фотографии",
+                        stringResource(R.string.title_photos),
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -284,7 +385,8 @@ fun AtmosphereApp() {
                             if (source.type == SourceType.PHOTO && shot != null) {
                                 Image(
                                     bitmap = shot,
-                                    contentDescription = "Предпросмотр фото",
+                                    contentDescription =
+                                        stringResource(R.string.cd_photo_preview),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -292,12 +394,9 @@ fun AtmosphereApp() {
                                         .clip(RoundedCornerShape(24.dp))
                                 )
                             } else if (source.type == SourceType.PHOTO) {
-                                Text("Загружаю предпросмотр…")
+                                Text(stringResource(R.string.photo_loading_preview))
                             } else {
-                                Text(
-                                    "Фото не выбрано. Выбери снимок: он станет " +
-                                        "основой живых обоев."
-                                )
+                                Text(stringResource(R.string.photo_empty))
                             }
 
                             Button(
@@ -312,11 +411,14 @@ fun AtmosphereApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    when {
-                                        importing -> "Загрузка…"
-                                        source.type == SourceType.PHOTO -> "Заменить фото"
-                                        else -> "Выбрать фото"
-                                    }
+                                    stringResource(
+                                        when {
+                                            importing -> R.string.btn_loading
+                                            source.type == SourceType.PHOTO ->
+                                                R.string.btn_replace_photo
+                                            else -> R.string.btn_choose_photo
+                                        }
+                                    )
                                 )
                             }
 
@@ -325,7 +427,7 @@ fun AtmosphereApp() {
                                     onClick = { MediaStorage.clear(context) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Убрать фото")
+                                    Text(stringResource(R.string.btn_remove_photo))
                                 }
                             }
 
@@ -333,33 +435,32 @@ fun AtmosphereApp() {
                                 onClick = { openWallpaperPreview(context) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Предпросмотр и установка")
+                                Text(stringResource(R.string.btn_preview_apply))
                             }
 
-                            Text(
-                                "Выбранный файл копируется внутрь приложения, " +
-                                    "поэтому обои не пропадут, если оригинал " +
-                                    "удалить или переместить. Если живые обои " +
-                                    "уже установлены, новое фото применится " +
-                                    "сразу."
-                            )
+                            Text(stringResource(R.string.photo_note))
                         }
                     }
                 }
 
                 2 -> {
                     Text(
-                        "Графика и производительность",
+                        stringResource(R.string.title_graphics),
                         style = MaterialTheme.typography.headlineMedium
                     )
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
-                                "Лимит частоты кадров",
+                                stringResource(R.string.card_fps_limit),
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Text("${fpsSlider.toInt()} FPS")
+                            Text(
+                                stringResource(
+                                    R.string.fps_value,
+                                    fpsSlider.toInt()
+                                )
+                            )
                             Slider(
                                 value = fpsSlider,
                                 onValueChange = { fpsSlider = it },
@@ -369,22 +470,21 @@ fun AtmosphereApp() {
                                 valueRange = 30f..120f,
                                 steps = 2
                             )
-                            Text(
-                                "Движок читает лимит при каждом кадре. " +
-                                    "Пока на обоях нет анимированных слоёв, " +
-                                    "кадры не рисуются непрерывно, поэтому " +
-                                    "разница станет заметна с видео и дождём."
-                            )
+                            Text(stringResource(R.string.fps_note))
                         }
                     }
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
-                                "Качество эффектов",
+                                stringResource(R.string.card_quality),
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Text(Quality.fromOrdinal(qualitySlider.toInt()).label)
+                            Text(
+                                stringResource(
+                                    Quality.fromOrdinal(qualitySlider.toInt()).labelRes
+                                )
+                            )
                             Slider(
                                 value = qualitySlider,
                                 onValueChange = { qualitySlider = it },
@@ -409,20 +509,15 @@ fun AtmosphereApp() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                "Видеоускоритель",
+                                stringResource(R.string.card_gpu),
                                 style = MaterialTheme.typography.titleMedium
                             )
 
                             val info = gpu
                             if (info == null) {
-                                Text(
-                                    "Определи GPU, версию OpenGL ES и Vulkan " +
-                                        "устройства. Это нужно для выбора " +
-                                        "графического backend и совместимости " +
-                                        "с драйверами."
-                                )
+                                Text(stringResource(R.string.gpu_intro))
                             } else {
-                                Text(info.report())
+                                Text(info.report(context))
                             }
 
                             Button(
@@ -440,11 +535,13 @@ fun AtmosphereApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    when {
-                                        probing -> "Определяю…"
-                                        info == null -> "Определить GPU"
-                                        else -> "Определить заново"
-                                    }
+                                    stringResource(
+                                        when {
+                                            probing -> R.string.btn_detecting
+                                            info == null -> R.string.btn_detect_gpu
+                                            else -> R.string.btn_detect_gpu_again
+                                        }
+                                    )
                                 )
                             }
 
@@ -457,25 +554,98 @@ fun AtmosphereApp() {
                                         clipboard.setPrimaryClip(
                                             ClipData.newPlainText(
                                                 "GPU",
-                                                info.report()
+                                                info.report(context)
                                             )
                                         )
                                         Toast.makeText(
                                             context,
-                                            "Отчёт скопирован",
+                                            context.getString(R.string.toast_report_copied),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Скопировать отчёт")
+                                    Text(stringResource(R.string.btn_copy_report))
                                 }
                             }
                         }
                     }
 
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.card_drivers),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(stringResource(R.string.drivers_intro))
+                            Text(stringResource(R.string.drivers_warning))
+
+                            if (drivers.isEmpty()) {
+                                Text(stringResource(R.string.drivers_empty))
+                            } else {
+                                drivers.forEach { driver ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                driver.name,
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            val details = listOf(
+                                                driver.driverVersion,
+                                                driver.author
+                                            ).filter { it.isNotBlank() }
+                                                .joinToString(" · ")
+                                            if (details.isNotEmpty()) {
+                                                Text(
+                                                    details,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                DriverManager.delete(context, driver.id)
+                                                drivers = DriverManager.list(context)
+                                            }
+                                        ) {
+                                            Text(stringResource(R.string.btn_delete))
+                                        }
+                                    }
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    pickDriver.launch(
+                                        arrayOf(
+                                            "application/zip",
+                                            "application/x-zip-compressed",
+                                            "application/octet-stream"
+                                        )
+                                    )
+                                },
+                                enabled = !importingDriver,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (importingDriver) R.string.btn_checking
+                                        else R.string.btn_add_driver
+                                    )
+                                )
+                            }
+                        }
+                    }
+
                     SettingSwitch(
-                        "Адаптивное качество",
+                        stringResource(R.string.switch_adaptive),
                         config.adaptiveQuality
                     ) {
                         apply(config.copy(adaptiveQuality = it))
@@ -484,7 +654,7 @@ fun AtmosphereApp() {
 
                 3 -> {
                     Text(
-                        "Настройки",
+                        stringResource(R.string.title_settings),
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -494,7 +664,42 @@ fun AtmosphereApp() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                "Иконка приложения",
+                                stringResource(R.string.card_language),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    LocaleHelper.SYSTEM to R.string.language_system,
+                                    LocaleHelper.RU to R.string.language_ru,
+                                    LocaleHelper.EN to R.string.language_en
+                                ).forEach { (code, label) ->
+                                    FilterChip(
+                                        selected = language == code,
+                                        onClick = {
+                                            if (language != code) {
+                                                store.saveLanguage(code)
+                                                language = code
+                                                (context as? Activity)?.recreate()
+                                            }
+                                        },
+                                        label = { Text(stringResource(label)) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.card_app_icon),
                                 style = MaterialTheme.typography.titleMedium
                             )
 
@@ -512,14 +717,13 @@ fun AtmosphereApp() {
                                             currentIcon = icon
                                             Toast.makeText(
                                                 context,
-                                                "Иконка изменена. Лаунчер может " +
-                                                    "обновить её не сразу.",
+                                                context.getString(R.string.toast_icon_changed),
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         } else {
                                             Toast.makeText(
                                                 context,
-                                                "Не удалось сменить иконку",
+                                                context.getString(R.string.toast_icon_failed),
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         }
@@ -532,24 +736,21 @@ fun AtmosphereApp() {
                     Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
-                                "Atmosfiks Build",
+                                stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text("Версия 0.3.1")
-                            Text("Material You · Material 3")
+                            Text(stringResource(R.string.version_label, versionName))
+                            Text(stringResource(R.string.material_you))
                         }
                     }
 
                     Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
-                                "О приложении",
+                                stringResource(R.string.card_about),
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Text(
-                                "Atmosphere Engine: графический движок " +
-                                    "живых обоев для Android."
-                            )
+                            Text(stringResource(R.string.about_text))
                         }
                     }
                 }
@@ -569,6 +770,7 @@ fun IconChoice(
     val borderColor =
         if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.outlineVariant
+    val title = stringResource(icon.titleRes)
 
     Column(
         modifier = modifier.clickable(onClick = onClick),
@@ -577,7 +779,7 @@ fun IconChoice(
     ) {
         Image(
             painter = painterResource(icon.previewRes),
-            contentDescription = icon.title,
+            contentDescription = title,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
@@ -586,7 +788,7 @@ fun IconChoice(
                 .border(if (selected) 3.dp else 1.dp, borderColor, shape)
         )
         Text(
-            icon.title,
+            title,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center
         )

@@ -1,0 +1,114 @@
+<resources>
+    <string name="app_name">Atmosfiks Build</string>
+    <string name="wallpaper_description">Atmosphere Engine live wallpaper</string>
+
+    <!-- Tabs -->
+    <string name="tab_wallpapers">Wallpapers</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_graphics">Graphics</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- My wallpapers -->
+    <string name="title_wallpapers">My wallpapers</string>
+    <string name="card_live_wallpaper">Live wallpaper</string>
+    <string name="source_label">Source: %1$s</string>
+    <string name="source_photo">photo</string>
+    <string name="source_none">not selected (neutral background)</string>
+    <string name="btn_preview_apply">Preview and apply</string>
+    <string name="btn_choose_photo">Choose photo</string>
+    <string name="card_engine_config">Current engine configuration</string>
+    <string name="config_fps">Frame rate: %1$d FPS</string>
+    <string name="config_quality">Quality: %1$s</string>
+    <string name="config_adaptive_on">Adaptive quality: on</string>
+    <string name="config_adaptive_off">Adaptive quality: off</string>
+    <string name="err_open_wallpaper_setup">Could not open the wallpaper setup</string>
+
+    <!-- Photos -->
+    <string name="title_photos">Photos</string>
+    <string name="cd_photo_preview">Photo preview</string>
+    <string name="photo_loading_preview">Loading preview…</string>
+    <string name="photo_empty">No photo selected. Pick an image to use as the base of the live wallpaper.</string>
+    <string name="btn_loading">Loading…</string>
+    <string name="btn_replace_photo">Replace photo</string>
+    <string name="btn_remove_photo">Remove photo</string>
+    <string name="photo_note">The selected file is copied into the app, so the wallpaper keeps working even if the original is deleted or moved. If the live wallpaper is already set, the new photo is applied right away.</string>
+    <string name="toast_photo_selected">Photo selected</string>
+    <string name="toast_photo_failed">Could not open the file. The format is not supported or the file is damaged.</string>
+
+    <!-- Graphics -->
+    <string name="title_graphics">Graphics and performance</string>
+    <string name="card_fps_limit">Frame rate limit</string>
+    <string name="fps_value">%1$d FPS</string>
+    <string name="fps_note">The engine reads this limit on every frame. While the wallpaper has no animated layers, frames are not drawn continuously, so the difference becomes visible with video and rain.</string>
+    <string name="card_quality">Effects quality</string>
+    <string name="switch_adaptive">Adaptive quality</string>
+    <string name="quality_low">Low</string>
+    <string name="quality_medium">Medium</string>
+    <string name="quality_high">High</string>
+
+    <!-- GPU -->
+    <string name="card_gpu">Graphics processor</string>
+    <string name="gpu_intro">Detect the GPU, OpenGL ES and Vulkan versions of this device. This is needed to choose a graphics backend and check driver compatibility.</string>
+    <string name="btn_detect_gpu">Detect GPU</string>
+    <string name="btn_detect_gpu_again">Detect again</string>
+    <string name="btn_detecting">Detecting…</string>
+    <string name="btn_copy_report">Copy report</string>
+    <string name="toast_report_copied">Report copied</string>
+    <string name="value_unknown">unknown</string>
+    <string name="family_adreno">Qualcomm Adreno</string>
+    <string name="family_mali">ARM Mali / Immortalis</string>
+    <string name="family_other">Other</string>
+    <string name="gpu_line_gpu">GPU: %1$s</string>
+    <string name="gpu_line_vendor">Vendor: %1$s</string>
+    <string name="gpu_line_family">Family: %1$s</string>
+    <string name="gpu_line_gles">OpenGL ES: %1$s</string>
+    <string name="gpu_line_vulkan">Vulkan: %1$s</string>
+    <string name="gpu_line_soc">SoC: %1$s</string>
+    <string name="gpu_line_android">Android: API %1$d</string>
+    <string name="gpu_line_abi">ABI: %1$s</string>
+    <string name="vulkan_with_level">%1$s (level %2$d)</string>
+    <string name="vulkan_not_declared">not declared by the system</string>
+    <string name="note_adreno_unknown">The Adreno model was not recognized. Turnip compatibility is unknown.</string>
+    <string name="note_adreno_supported">Adreno %1$d belongs to the 6xx/7xx series, which has a Turnip driver. It can only be loaded inside the app process, without replacing the system driver. This needs a native part, which will arrive together with the Vulkan engine.</string>
+    <string name="note_adreno_limited">Adreno %1$d: Turnip support for this series is limited. The system driver is used.</string>
+    <string name="note_adreno_unsupported">Turnip does not support Adreno %1$d. The system driver is used.</string>
+    <string name="note_mali">On Mali, a regular app cannot load custom drivers: there is no working equivalent of Turnip for it. The system driver is used.</string>
+    <string name="note_other">This GPU is neither Adreno nor Mali. The system driver is used.</string>
+
+    <!-- Drivers -->
+    <string name="card_drivers">Adreno drivers (Turnip)</string>
+    <string name="drivers_intro">An added ZIP is checked and stored inside the app. Connecting a driver to the renderer will arrive with the Vulkan engine, so for now it is not used. Works only on Adreno 6xx/7xx, 64-bit.</string>
+    <string name="drivers_warning">Only add drivers from sources you trust: they are executable code.</string>
+    <string name="drivers_empty">No drivers added.</string>
+    <string name="btn_add_driver">Add driver (.zip)</string>
+    <string name="btn_checking">Checking…</string>
+    <string name="btn_delete">Delete</string>
+    <string name="toast_driver_added">Driver added: %1$s</string>
+    <string name="err_driver_open">Could not open the file.</string>
+    <string name="err_driver_not_zip">The file is not a ZIP archive.</string>
+    <string name="err_driver_no_meta">The archive has no meta.json. An adrenotools-format driver is required.</string>
+    <string name="err_driver_bad_meta">meta.json is damaged or has no libraryName.</string>
+    <string name="err_driver_no_library">The library named in meta.json was not found in the archive.</string>
+    <string name="err_driver_bad_elf">The library is not suitable: a 64-bit ARM64 library is required.</string>
+    <string name="err_driver_too_big">The file is too large.</string>
+    <string name="err_driver_min_api">The driver requires Android API %1$d or newer.</string>
+    <string name="err_driver_extract">Could not add the driver.</string>
+
+    <!-- Settings -->
+    <string name="title_settings">Settings</string>
+    <string name="card_app_icon">App icon</string>
+    <string name="icon_dark">Dark</string>
+    <string name="icon_light">Light</string>
+    <string name="icon_glass">Glass</string>
+    <string name="icon_graffiti">Graffiti</string>
+    <string name="toast_icon_changed">Icon changed. The launcher may take a moment to update it.</string>
+    <string name="toast_icon_failed">Could not change the icon</string>
+    <string name="card_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="material_you">Material You · Material 3</string>
+    <string name="card_about">About</string>
+    <string name="about_text">Atmosphere Engine: a live wallpaper graphics engine for Android.</string>
+</resources>

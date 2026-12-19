@@ -7,14 +7,14 @@ import com.atmosphere.engine.R
 
 enum class AppIcon(
     val aliasName: String,
-    val title: String,
+    val titleRes: Int,
     val previewRes: Int,
     val enabledByDefault: Boolean
 ) {
-    DARK("IconDark", "Тёмная", R.drawable.ic_launcher_dark, true),
-    LIGHT("IconLight", "Светлая", R.drawable.ic_launcher_light, false),
-    GLASS("IconGlass", "Стекло", R.drawable.ic_launcher_glass, false),
-    GRAFFITI("IconGraffiti", "Граффити", R.drawable.ic_launcher_graffiti, false)
+    DARK("IconDark", R.string.icon_dark, R.drawable.ic_launcher_dark, true),
+    LIGHT("IconLight", R.string.icon_light, R.drawable.ic_launcher_light, false),
+    GLASS("IconGlass", R.string.icon_glass, R.drawable.ic_launcher_glass, false),
+    GRAFFITI("IconGraffiti", R.string.icon_graffiti, R.drawable.ic_launcher_graffiti, false)
 }
 
 object IconSwitcher {

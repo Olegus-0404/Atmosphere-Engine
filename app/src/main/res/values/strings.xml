@@ -1,4 +1,114 @@
 <resources>
     <string name="app_name">Atmosfiks Build</string>
     <string name="wallpaper_description">Atmosphere Engine live wallpaper</string>
+
+    <!-- Вкладки -->
+    <string name="tab_wallpapers">Мои обои</string>
+    <string name="tab_photos">Фото</string>
+    <string name="tab_graphics">Графика</string>
+    <string name="tab_settings">Настройки</string>
+
+    <!-- Мои обои -->
+    <string name="title_wallpapers">Мои обои</string>
+    <string name="card_live_wallpaper">Живые обои</string>
+    <string name="source_label">Источник: %1$s</string>
+    <string name="source_photo">фото</string>
+    <string name="source_none">не выбран (нейтральный фон)</string>
+    <string name="btn_preview_apply">Предпросмотр и установка</string>
+    <string name="btn_choose_photo">Выбрать фото</string>
+    <string name="card_engine_config">Текущая конфигурация движка</string>
+    <string name="config_fps">Частота кадров: %1$d FPS</string>
+    <string name="config_quality">Качество: %1$s</string>
+    <string name="config_adaptive_on">Адаптивное качество: включено</string>
+    <string name="config_adaptive_off">Адаптивное качество: выключено</string>
+    <string name="err_open_wallpaper_setup">Не удалось открыть установку обоев</string>
+
+    <!-- Фото -->
+    <string name="title_photos">Фотографии</string>
+    <string name="cd_photo_preview">Предпросмотр фото</string>
+    <string name="photo_loading_preview">Загружаю предпросмотр…</string>
+    <string name="photo_empty">Фото не выбрано. Выбери снимок: он станет основой живых обоев.</string>
+    <string name="btn_loading">Загрузка…</string>
+    <string name="btn_replace_photo">Заменить фото</string>
+    <string name="btn_remove_photo">Убрать фото</string>
+    <string name="photo_note">Выбранный файл копируется внутрь приложения, поэтому обои не пропадут, если оригинал удалить или переместить. Если живые обои уже установлены, новое фото применится сразу.</string>
+    <string name="toast_photo_selected">Фото выбрано</string>
+    <string name="toast_photo_failed">Не удалось открыть файл. Формат не поддерживается или файл повреждён.</string>
+
+    <!-- Графика -->
+    <string name="title_graphics">Графика и производительность</string>
+    <string name="card_fps_limit">Лимит частоты кадров</string>
+    <string name="fps_value">%1$d FPS</string>
+    <string name="fps_note">Движок читает лимит при каждом кадре. Пока на обоях нет анимированных слоёв, кадры не рисуются непрерывно, поэтому разница станет заметна с видео и дождём.</string>
+    <string name="card_quality">Качество эффектов</string>
+    <string name="switch_adaptive">Адаптивное качество</string>
+    <string name="quality_low">Низкое</string>
+    <string name="quality_medium">Среднее</string>
+    <string name="quality_high">Высокое</string>
+
+    <!-- GPU -->
+    <string name="card_gpu">Видеоускоритель</string>
+    <string name="gpu_intro">Определи GPU, версию OpenGL ES и Vulkan устройства. Это нужно для выбора графического backend и совместимости с драйверами.</string>
+    <string name="btn_detect_gpu">Определить GPU</string>
+    <string name="btn_detect_gpu_again">Определить заново</string>
+    <string name="btn_detecting">Определяю…</string>
+    <string name="btn_copy_report">Скопировать отчёт</string>
+    <string name="toast_report_copied">Отчёт скопирован</string>
+    <string name="value_unknown">не определено</string>
+    <string name="family_adreno">Qualcomm Adreno</string>
+    <string name="family_mali">ARM Mali / Immortalis</string>
+    <string name="family_other">Другой</string>
+    <string name="gpu_line_gpu">GPU: %1$s</string>
+    <string name="gpu_line_vendor">Производитель: %1$s</string>
+    <string name="gpu_line_family">Семейство: %1$s</string>
+    <string name="gpu_line_gles">OpenGL ES: %1$s</string>
+    <string name="gpu_line_vulkan">Vulkan: %1$s</string>
+    <string name="gpu_line_soc">SoC: %1$s</string>
+    <string name="gpu_line_android">Android: API %1$d</string>
+    <string name="gpu_line_abi">ABI: %1$s</string>
+    <string name="vulkan_with_level">%1$s (уровень %2$d)</string>
+    <string name="vulkan_not_declared">не заявлен системой</string>
+    <string name="note_adreno_unknown">Модель Adreno не распознана. Совместимость с Turnip неизвестна.</string>
+    <string name="note_adreno_supported">Adreno %1$d относится к 6xx/7xx: для неё существует драйвер Turnip. Подгрузка возможна только внутри процесса приложения, без замены системного драйвера. Для этого нужна нативная часть, она будет добавлена вместе с Vulkan-движком.</string>
+    <string name="note_adreno_limited">Adreno %1$d: поддержка Turnip для этой серии ограничена. Работает системный драйвер.</string>
+    <string name="note_adreno_unsupported">Для Adreno %1$d Turnip не подходит. Работает системный драйвер.</string>
+    <string name="note_mali">На Mali загрузка собственных драйверов обычному приложению недоступна: рабочего аналога Turnip для неё нет. Используется системный драйвер.</string>
+    <string name="note_other">GPU не относится к Adreno и Mali. Используется системный драйвер.</string>
+
+    <!-- Драйверы -->
+    <string name="card_drivers">Драйверы Adreno (Turnip)</string>
+    <string name="drivers_intro">Добавленный ZIP проверяется и хранится внутри приложения. Подключение драйвера к рендеру появится вместе с Vulkan-движком, пока он не используется. Работает только на Adreno 6xx/7xx, 64-бит.</string>
+    <string name="drivers_warning">Добавляй драйверы только из источников, которым доверяешь: это исполняемый код.</string>
+    <string name="drivers_empty">Драйверы не добавлены.</string>
+    <string name="btn_add_driver">Добавить драйвер (.zip)</string>
+    <string name="btn_checking">Проверяю…</string>
+    <string name="btn_delete">Удалить</string>
+    <string name="toast_driver_added">Драйвер добавлен: %1$s</string>
+    <string name="err_driver_open">Не удалось открыть файл.</string>
+    <string name="err_driver_not_zip">Файл не является ZIP-архивом.</string>
+    <string name="err_driver_no_meta">В архиве нет meta.json. Нужен драйвер в формате adrenotools.</string>
+    <string name="err_driver_bad_meta">Файл meta.json повреждён или в нём нет libraryName.</string>
+    <string name="err_driver_no_library">Библиотека, указанная в meta.json, не найдена в архиве.</string>
+    <string name="err_driver_bad_elf">Библиотека не подходит: нужна 64-битная библиотека для ARM64.</string>
+    <string name="err_driver_too_big">Файл слишком большой.</string>
+    <string name="err_driver_min_api">Драйверу нужен Android API %1$d или новее.</string>
+    <string name="err_driver_extract">Не удалось добавить драйвер.</string>
+
+    <!-- Настройки -->
+    <string name="title_settings">Настройки</string>
+    <string name="card_app_icon">Иконка приложения</string>
+    <string name="icon_dark">Тёмная</string>
+    <string name="icon_light">Светлая</string>
+    <string name="icon_glass">Стекло</string>
+    <string name="icon_graffiti">Граффити</string>
+    <string name="toast_icon_changed">Иконка изменена. Лаунчер может обновить её не сразу.</string>
+    <string name="toast_icon_failed">Не удалось сменить иконку</string>
+    <string name="card_language">Язык</string>
+    <string name="language_system">Системный</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="version_label">Версия %1$s</string>
+    <string name="material_you">Material You · Material 3</string>
+    <string name="card_about">О приложении</string>
+    <string name="about_text">Atmosphere Engine: графический движок живых обоев для Android.</string>
 </resources>

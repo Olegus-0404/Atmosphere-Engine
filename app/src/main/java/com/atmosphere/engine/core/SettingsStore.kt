@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 class SettingsStore(context: Context) {
 
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(
+        (context.applicationContext ?: context).getSharedPreferences(
             PREFS_NAME,
             Context.MODE_PRIVATE
         )
@@ -55,6 +55,15 @@ class SettingsStore(context: Context) {
         saveSource(SourceSettings())
     }
 
+    fun loadLanguage(): String {
+        return prefs.getString(KEY_LANGUAGE, LocaleHelper.SYSTEM)
+            ?: LocaleHelper.SYSTEM
+    }
+
+    fun saveLanguage(language: String) {
+        prefs.edit().putString(KEY_LANGUAGE, language).apply()
+    }
+
     fun registerListener(
         onChange: () -> Unit
     ): SharedPreferences.OnSharedPreferenceChangeListener {
@@ -80,5 +89,6 @@ class SettingsStore(context: Context) {
         const val KEY_SOURCE_TYPE = "source_type"
         const val KEY_SOURCE_VERSION = "source_version"
         const val KEY_SOURCE_FILE = "source_file"
+        const val KEY_LANGUAGE = "language"
     }
 }
