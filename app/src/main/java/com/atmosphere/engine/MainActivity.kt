@@ -9,14 +9,19 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,9 +45,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.atmosphere.engine.core.AppIcon
 import com.atmosphere.engine.core.EngineConfig
+import com.atmosphere.engine.core.IconSwitcher
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.SettingsStore
 
@@ -98,6 +109,7 @@ fun AtmosphereApp() {
     var qualitySlider by remember {
         mutableFloatStateOf(config.quality.ordinal.toFloat())
     }
+    var currentIcon by remember { mutableStateOf(IconSwitcher.current(context)) }
 
     fun apply(newConfig: EngineConfig) {
         config = newConfig
@@ -247,12 +259,53 @@ fun AtmosphereApp() {
                     )
 
                     Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                "Иконка приложения",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppIcon.values().forEach { icon ->
+                                    IconChoice(
+                                        icon = icon,
+                                        selected = icon == currentIcon,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (IconSwitcher.select(context, icon)) {
+                                            currentIcon = icon
+                                            Toast.makeText(
+                                                context,
+                                                "Иконка изменена. Лаунчер может " +
+                                                    "обновить её не сразу.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Не удалось сменить иконку",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Card {
                         Column(Modifier.padding(20.dp)) {
                             Text(
                                 "Atmosfiks Build",
                                 style = MaterialTheme.typography.titleLarge
                             )
-                            Text("Версия 0.2.0")
+                            Text("Версия 0.2.1")
                             Text("Material You · Material 3")
                         }
                     }
@@ -272,6 +325,41 @@ fun AtmosphereApp() {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun IconChoice(
+    icon: AppIcon,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val borderColor =
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant
+
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Image(
+            painter = painterResource(icon.previewRes),
+            contentDescription = icon.title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .border(if (selected) 3.dp else 1.dp, borderColor, shape)
+        )
+        Text(
+            icon.title,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
