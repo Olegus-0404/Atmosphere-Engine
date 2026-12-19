@@ -13,6 +13,7 @@
     <string name="card_live_wallpaper">Live wallpaper</string>
     <string name="source_label">Source: %1$s</string>
     <string name="source_photo">photo</string>
+    <string name="source_video">video</string>
     <string name="source_none">not selected (neutral background)</string>
     <string name="btn_preview_apply">Preview and apply</string>
     <string name="btn_choose_photo">Choose photo</string>
@@ -31,6 +32,11 @@
     <string name="btn_loading">Loading…</string>
     <string name="btn_replace_photo">Replace photo</string>
     <string name="btn_remove_photo">Remove photo</string>
+    <string name="btn_choose_video">Choose video</string>
+    <string name="btn_remove_source">Remove source</string>
+    <string name="video_selected_note">Video selected. It will loop as a live wallpaper.</string>
+    <string name="toast_video_selected">Video selected</string>
+    <string name="toast_video_failed">Could not open video. Check its format and file integrity.</string>
     <string name="photo_note">The selected file is copied into the app, so the wallpaper keeps working even if the original is deleted or moved. If the live wallpaper is already set, the new photo is applied right away.</string>
     <string name="toast_photo_selected">Photo selected</string>
     <string name="toast_photo_failed">Could not open the file. The format is not supported or the file is damaged.</string>

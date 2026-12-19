@@ -2,7 +2,8 @@ package com.atmosphere.engine.core
 
 enum class SourceType {
     NONE,
-    PHOTO
+    PHOTO,
+    VIDEO
 }
 
 data class SourceSettings(

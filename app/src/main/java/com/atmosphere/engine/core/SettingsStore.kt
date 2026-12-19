@@ -28,6 +28,17 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun isRainEnabled(): Boolean = prefs.getBoolean(KEY_RAIN_ENABLED, false)
+
+    fun rainIntensity(): Float = prefs.getFloat(KEY_RAIN_INTENSITY, 0.55f).coerceIn(0.1f, 1f)
+
+    fun saveRain(enabled: Boolean, intensity: Float) {
+        prefs.edit()
+            .putBoolean(KEY_RAIN_ENABLED, enabled)
+            .putFloat(KEY_RAIN_INTENSITY, intensity.coerceIn(0.1f, 1f))
+            .apply()
+    }
+
     fun loadSource(): SourceSettings {
         val typeName = prefs.getString(KEY_SOURCE_TYPE, SourceType.NONE.name)
             ?: SourceType.NONE.name
@@ -90,5 +101,7 @@ class SettingsStore(context: Context) {
         const val KEY_SOURCE_VERSION = "source_version"
         const val KEY_SOURCE_FILE = "source_file"
         const val KEY_LANGUAGE = "language"
+        const val KEY_RAIN_ENABLED = "rain_enabled"
+        const val KEY_RAIN_INTENSITY = "rain_intensity"
     }
 }

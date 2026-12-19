@@ -20,6 +20,8 @@ import com.atmosphere.engine.core.ImageLoader
 import com.atmosphere.engine.core.LayerStack
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.PhotoLayer
+import com.atmosphere.engine.core.VideoLayer
+import com.atmosphere.engine.core.RainLayer
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 
@@ -32,6 +34,8 @@ class AtmosphereWallpaperService : WallpaperService() {
         private val handler = Handler(Looper.getMainLooper())
         private val store = SettingsStore(applicationContext)
         private val stack = LayerStack(DefaultBackgroundLayer())
+        private val rainLayer = RainLayer(store.rainIntensity())
+        private var rainAdded = false
 
         private var config = store.load()
         private var settingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -122,10 +126,23 @@ class AtmosphereWallpaperService : WallpaperService() {
             }
             receiverRegistered = true
 
+            if (store.isRainEnabled()) {
+                stack.addWeather(rainLayer)
+                rainAdded = true
+            }
+
             settingsListener = store.registerListener {
                 handler.post {
                     if (released) return@post
                     config = store.load()
+                    rainLayer.setIntensity(store.rainIntensity())
+                    if (store.isRainEnabled() && !rainAdded) {
+                        stack.addWeather(rainLayer)
+                        rainAdded = true
+                    } else if (!store.isRainEnabled() && rainAdded) {
+                        stack.removeWeather(rainLayer)
+                        rainAdded = false
+                    }
                     reloadSource()
                     updateRendering()
                 }
@@ -231,6 +248,17 @@ class AtmosphereWallpaperService : WallpaperService() {
                     }
                 }
 
+                SourceType.VIDEO -> {
+                    val file = MediaStorage.fileFor(applicationContext, source.fileName)
+                    if (file != null) {
+                        stack.setSource(VideoLayer(file))
+                    } else {
+                        stack.setSource(DefaultBackgroundLayer())
+                        MediaStorage.clear(applicationContext)
+                    }
+                    updateRendering()
+                }
+
                 SourceType.NONE -> {
                     stack.setSource(DefaultBackgroundLayer())
                     updateRendering()
@@ -264,6 +292,7 @@ class AtmosphereWallpaperService : WallpaperService() {
             if (running || !canRender()) return
 
             running = true
+            stack.onResume()
             lastFrameMs = 0L
             handler.removeCallbacks(frame)
             handler.post(frame)
@@ -272,6 +301,7 @@ class AtmosphereWallpaperService : WallpaperService() {
         private fun stopRendering() {
             running = false
             handler.removeCallbacks(frame)
+            stack.onPause()
         }
 
         private fun drawFrame() {

@@ -158,6 +158,9 @@ fun AtmosphereApp() {
     var source by remember { mutableStateOf(store.loadSource()) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var importingVideo by remember { mutableStateOf(false) }
+    var rainEnabled by remember { mutableStateOf(store.isRainEnabled()) }
+    var rainIntensity by remember { mutableFloatStateOf(store.rainIntensity()) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
@@ -248,6 +251,25 @@ fun AtmosphereApp() {
         }
     }
 
+    val pickVideo = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            importingVideo = true
+            Background.run {
+                val ok = MediaStorage.importVideo(context, uri)
+                Background.post {
+                    importingVideo = false
+                    Toast.makeText(
+                        context,
+                        context.getString(if (ok) R.string.toast_video_selected else R.string.toast_video_failed),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     val pickDriver = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -319,9 +341,11 @@ fun AtmosphereApp() {
                                 stringResource(
                                     R.string.source_label,
                                     stringResource(
-                                        if (source.type == SourceType.PHOTO)
-                                            R.string.source_photo
-                                        else R.string.source_none
+                                        when (source.type) {
+                                            SourceType.PHOTO -> R.string.source_photo
+                                            SourceType.VIDEO -> R.string.source_video
+                                            SourceType.NONE -> R.string.source_none
+                                        }
                                     )
                                 )
                             )
@@ -395,6 +419,8 @@ fun AtmosphereApp() {
                                 )
                             } else if (source.type == SourceType.PHOTO) {
                                 Text(stringResource(R.string.photo_loading_preview))
+                            } else if (source.type == SourceType.VIDEO) {
+                                Text(stringResource(R.string.video_selected_note))
                             } else {
                                 Text(stringResource(R.string.photo_empty))
                             }
@@ -414,20 +440,33 @@ fun AtmosphereApp() {
                                     stringResource(
                                         when {
                                             importing -> R.string.btn_loading
-                                            source.type == SourceType.PHOTO ->
-                                                R.string.btn_replace_photo
+                                            source.type == SourceType.PHOTO -> R.string.btn_replace_photo
                                             else -> R.string.btn_choose_photo
                                         }
                                     )
                                 )
                             }
 
-                            if (source.type == SourceType.PHOTO) {
+                            OutlinedButton(
+                                onClick = {
+                                    pickVideo.launch(
+                                        PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.VideoOnly
+                                        )
+                                    )
+                                },
+                                enabled = !importingVideo,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(if (importingVideo) R.string.btn_loading else R.string.btn_choose_video))
+                            }
+
+                            if (source.type != SourceType.NONE) {
                                 OutlinedButton(
                                     onClick = { MediaStorage.clear(context) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(stringResource(R.string.btn_remove_photo))
+                                    Text(stringResource(R.string.btn_remove_source))
                                 }
                             }
 
@@ -500,6 +539,27 @@ fun AtmosphereApp() {
                                 valueRange = 0f..2f,
                                 steps = 1
                             )
+                        }
+                    }
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(stringResource(R.string.card_rain), style = MaterialTheme.typography.titleMedium)
+                            SettingSwitch(stringResource(R.string.switch_rain), rainEnabled) {
+                                rainEnabled = it
+                                store.saveRain(rainEnabled, rainIntensity)
+                            }
+                            Text(stringResource(R.string.rain_intensity, (rainIntensity * 100).toInt()))
+                            Slider(
+                                value = rainIntensity,
+                                onValueChange = { rainIntensity = it },
+                                onValueChangeFinished = { store.saveRain(rainEnabled, rainIntensity) },
+                                valueRange = 0.1f..1f
+                            )
+                            Text(stringResource(R.string.rain_note))
                         }
                     }
 

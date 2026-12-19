@@ -13,6 +13,7 @@
     <string name="card_live_wallpaper">Живые обои</string>
     <string name="source_label">Источник: %1$s</string>
     <string name="source_photo">фото</string>
+    <string name="source_video">видео</string>
     <string name="source_none">не выбран (нейтральный фон)</string>
     <string name="btn_preview_apply">Предпросмотр и установка</string>
     <string name="btn_choose_photo">Выбрать фото</string>
@@ -31,6 +32,11 @@
     <string name="btn_loading">Загрузка…</string>
     <string name="btn_replace_photo">Заменить фото</string>
     <string name="btn_remove_photo">Убрать фото</string>
+    <string name="btn_choose_video">Выбрать видео</string>
+    <string name="btn_remove_source">Убрать источник</string>
+    <string name="video_selected_note">Видео выбрано. Оно будет воспроизводиться в цикле на живых обоях.</string>
+    <string name="toast_video_selected">Видео выбрано</string>
+    <string name="toast_video_failed">Не удалось открыть видео. Проверь формат и целостность файла.</string>
     <string name="photo_note">Выбранный файл копируется внутрь приложения, поэтому обои не пропадут, если оригинал удалить или переместить. Если живые обои уже установлены, новое фото применится сразу.</string>
     <string name="toast_photo_selected">Фото выбрано</string>
     <string name="toast_photo_failed">Не удалось открыть файл. Формат не поддерживается или файл повреждён.</string>
@@ -41,6 +47,10 @@
     <string name="fps_value">%1$d FPS</string>
     <string name="fps_note">Движок читает лимит при каждом кадре. Пока на обоях нет анимированных слоёв, кадры не рисуются непрерывно, поэтому разница станет заметна с видео и дождём.</string>
     <string name="card_quality">Качество эффектов</string>
+    <string name="card_rain">Погода: дождь</string>
+    <string name="switch_rain">Включить дождь</string>
+    <string name="rain_intensity">Интенсивность: %1$d%%</string>
+    <string name="rain_note">Дождевые штрихи и капли рисуются поверх выбранного фото или видео. Это первая процедурная версия эффекта.</string>
     <string name="switch_adaptive">Адаптивное качество</string>
     <string name="quality_low">Низкое</string>
     <string name="quality_medium">Среднее</string>
