@@ -63,7 +63,7 @@ class SettingsStore(context: Context) {
             dropSize = prefs.getFloat(KEY_RAIN_SIZE, 1.0f).coerceIn(0.5f, 2f),
             dropAmount = prefs.getFloat(KEY_RAIN_AMOUNT, 0.6f).coerceIn(0f, 1f),
             opacity = prefs.getFloat(KEY_RAIN_OPACITY, 0.85f).coerceIn(0f, 1f),
-            dropAsymmetry = prefs.getFloat(KEY_RAIN_ASYMMETRY, 0.55f).coerceIn(0f, 1f)
+            haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f)
         )
     }
 
@@ -75,7 +75,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_RAIN_SIZE, rain.dropSize)
             .putFloat(KEY_RAIN_AMOUNT, rain.dropAmount)
             .putFloat(KEY_RAIN_OPACITY, rain.opacity)
-            .putFloat(KEY_RAIN_ASYMMETRY, rain.dropAsymmetry)
+            .putFloat(KEY_RAIN_HAZE, rain.haze)
             .apply()
     }
 
@@ -138,7 +138,7 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_SIZE = "rain_size"
         const val KEY_RAIN_AMOUNT = "rain_amount"
         const val KEY_RAIN_OPACITY = "rain_opacity"
-        const val KEY_RAIN_ASYMMETRY = "rain_drop_asymmetry"
+        const val KEY_RAIN_HAZE = "rain_haze"
         const val KEY_MEDIA_SOUND = "media_sound"
         const val KEY_MEDIA_ZOOM = "media_zoom"
         const val KEY_MEDIA_X = "media_x"

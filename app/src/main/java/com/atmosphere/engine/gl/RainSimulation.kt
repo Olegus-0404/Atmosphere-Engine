@@ -8,6 +8,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.RainConfig
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -105,7 +106,10 @@ class RainSimulation(private val density: Float) {
     // ------------------------------------------------------------------
 
     private fun randomizeShape(d: Drop) {
-        d.aspect = 0.74f + random.nextFloat() * 0.56f
+        var a = 0.74f + random.nextFloat() * 0.56f
+        // Никогда не идеальный круг: пропорции всегда заметно отличаются от 1.
+        if (abs(a - 1f) < 0.14f) a = if (a < 1f) 0.84f else 1.16f
+        d.aspect = a
         d.angle = random.nextFloat() * 3.1416f
         d.skew = (random.nextFloat() - 0.5f) * 0.6f
         d.drift = (random.nextFloat() - 0.5f) * 0.3f

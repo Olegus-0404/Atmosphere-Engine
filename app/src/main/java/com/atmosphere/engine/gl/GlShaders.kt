@@ -44,6 +44,7 @@ uniform float uOpacity;
 uniform float uStrength;
 uniform float uLayers;
 uniform float uBlur;
+uniform float uHaze;
 varying vec2 vUv;
 
 vec3 sampleBg(vec2 uv) {
@@ -132,8 +133,20 @@ void main() {
         }
         col *= 1.0 - 0.14 * uIntensity * uOpacity * dry;
         col = mix(col, col * vec3(0.9, 0.95, 1.05), uOpacity * 0.5);
-        col *= 1.0 - 0.28 * edge * uOpacity;
-        col += vec3(0.05) * body * uOpacity;
+        col *= 1.0 - 0.12 * edge * uOpacity;
+        // Мутность капли: внутри капли картинка размывается и светлеет.
+        // При uHaze = 0 капля остаётся полностью прозрачной.
+        if (uHaze > 0.001 && body > 0.001) {
+            float bl = 0.003 + 0.016 * uHaze;
+            vec3 hz = col;
+            hz += sampleBg(uvd + vec2(bl, bl));
+            hz += sampleBg(uvd + vec2(-bl, bl));
+            hz += sampleBg(uvd + vec2(bl, -bl));
+            hz += sampleBg(uvd + vec2(-bl, -bl));
+            hz /= 5.0;
+            hz = mix(hz, hz * 0.8 + vec3(0.12), uHaze * 0.6);
+            col = mix(col, hz, body * uHaze);
+        }
         col += vec3(glow) * 0.18 * uOpacity;
         col += vec3(spec) * 0.9 * uOpacity;
         col += vec3(0.75, 0.82, 0.95) * air * 0.3 * uIntensity * uOpacity;

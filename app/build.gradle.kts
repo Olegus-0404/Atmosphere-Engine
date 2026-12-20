@@ -12,8 +12,8 @@ android {
         applicationId = "com.atmosphere.engine"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "0.5.1"
+        versionCode = 20
+        versionName = "0.7.2"
     }
 
     signingConfigs {

@@ -8,7 +8,8 @@ data class RainConfig(
     val dropSize: Float = 1.0f,
     val dropAmount: Float = 0.6f,
     val opacity: Float = 0.85f,
-    val dropAsymmetry: Float = 0.55f
+    /** Мутность капель: 0 - прозрачные и чистые, 1 - матовые. */
+    val haze: Float = 0.0f
 )
 
 /** Положение и масштаб материала, а также звук видео. */
