@@ -602,6 +602,15 @@ fun AtmosphereApp() {
                                 store.saveRain(rain)
                             }
                             SettingSlider(
+                                stringResource(R.string.rain_asymmetry),
+                                rain.dropAsymmetry,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(dropAsymmetry = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
                                 stringResource(R.string.rain_amount),
                                 rain.dropAmount,
                                 0f..1f,

@@ -44,6 +44,12 @@ class RainSimulation(private val density: Float) {
     private val trails = ArrayList<Drop>()
 
     private val dropPath = Path()
+    private val tailPath = Path()
+    private var asymmetry = 0.55f
+    private val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
+    }
 
     private var width = 0
     private var height = 0
@@ -91,6 +97,7 @@ class RainSimulation(private val density: Float) {
         // Нулевое значение действительно выключает капли, а не оставляет
         // минимальный набор из 20 статичных капель и 8 стекающих.
         val amount = rain.dropAmount.coerceIn(0f, 1f)
+        asymmetry = rain.dropAsymmetry.coerceIn(0f, 1f)
         val targetStatics = if (amount <= 0.001f) 0 else
             (areaDp / 2200f * (0.15f + amount * 1.6f) * qualityFactor)
                 .toInt().coerceIn(1, 520)
@@ -306,8 +313,53 @@ class RainSimulation(private val density: Float) {
             bump(canvas, t.x * inv, t.y * inv, t.r * inv, 1.12f, amplitude(t.r) * t.alpha, t.shapePhase)
         }
         for (d in sliders) {
-            bump(canvas, d.x * inv, d.y * inv, d.r * inv, 1.42f, amplitude(d.r), d.shapePhase)
+            val speedLimit = (28f + 7f * (d.r / density)) * density
+            val speed = (d.vy / speedLimit.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val x = d.x * inv
+            val y = d.y * inv
+            val radius = d.r * inv
+            drawRunoffTail(canvas, x, y, radius, speed, amplitude(d.r) * 0.42f)
+            val verticalStretch = 1.42f + speed * 1.05f
+            bump(canvas, x, y, radius, verticalStretch, amplitude(d.r), d.shapePhase)
         }
+    }
+
+    /**
+     * Полупрозрачная вытянутая дорожка за движущейся каплей.
+     * Она сужается кверху и становится длиннее при ускорении.
+     */
+    private fun drawRunoffTail(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        r: Float,
+        speed: Float,
+        amount: Float
+    ) {
+        if (r < 0.35f || amount <= 0f || speed < 0.08f) return
+
+        val length = (1.1f + speed * 2.8f)
+        val halfWidth = 0.22f + speed * 0.10f
+        tailPath.reset()
+        tailPath.moveTo(-halfWidth * 0.25f, -0.45f)
+        tailPath.cubicTo(
+            -halfWidth, -length * 0.35f,
+            -halfWidth * 0.75f, -length * 0.78f,
+            0f, -length
+        )
+        tailPath.cubicTo(
+            halfWidth * 0.75f, -length * 0.78f,
+            halfWidth, -length * 0.35f,
+            halfWidth * 0.25f, -0.45f
+        )
+        tailPath.close()
+
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(r, r)
+        tailPaint.alpha = (amount * 255f).toInt().coerceIn(0, 110)
+        canvas.drawPath(tailPath, tailPaint)
+        canvas.restore()
     }
 
     private fun amplitude(radiusPx: Float): Float {
@@ -330,13 +382,14 @@ class RainSimulation(private val density: Float) {
         if (r < 0.3f || amount <= 0f) return
 
         val segments = 32
+        val strength = asymmetry
         val points = ArrayList<Pair<Float, Float>>(segments)
         for (i in 0 until segments) {
             val angle = (i.toFloat() / segments) * 6.2831855f
             val wave = 1f +
-                kotlin.math.sin(angle * 3f + phase) * 0.045f +
-                kotlin.math.sin(angle * 5f - phase * 1.31f) * 0.026f +
-                kotlin.math.cos(angle * 2f + phase * 0.73f) * 0.018f
+                kotlin.math.sin(angle * 3f + phase) * (0.008f + strength * 0.075f) +
+                kotlin.math.sin(angle * 5f - phase * 1.31f) * (0.004f + strength * 0.045f) +
+                kotlin.math.cos(angle * 2f + phase * 0.73f) * (0.003f + strength * 0.032f)
             val px = kotlin.math.cos(angle) * wave
             val py = kotlin.math.sin(angle) * wave * stretch
             points += px to py

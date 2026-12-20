@@ -133,6 +133,7 @@
     <string name="rain_intensity">Intensity</string>
     <string name="rain_speed">Speed</string>
     <string name="rain_size">Drop size</string>
+    <string name="rain_asymmetry">Droplet shape asymmetry</string>
     <string name="rain_amount">Number of drops</string>
     <string name="rain_opacity">Effect opacity</string>
     <string name="rain_note">Rain is drawn over the photo and video: drops on glass, water trails and falling streaks. Quality adapts to the load and is set in the Graphics tab. Open the preview to see the effect on the live wallpaper.</string>

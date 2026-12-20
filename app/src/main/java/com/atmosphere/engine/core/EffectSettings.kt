@@ -7,7 +7,8 @@ data class RainConfig(
     val speed: Float = 1.0f,
     val dropSize: Float = 1.0f,
     val dropAmount: Float = 0.6f,
-    val opacity: Float = 0.85f
+    val opacity: Float = 0.85f,
+    val dropAsymmetry: Float = 0.55f
 )
 
 /** Положение и масштаб материала, а также звук видео. */

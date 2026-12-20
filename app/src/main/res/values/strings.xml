@@ -133,6 +133,7 @@
     <string name="rain_intensity">Интенсивность</string>
     <string name="rain_speed">Скорость</string>
     <string name="rain_size">Размер капель</string>
+    <string name="rain_asymmetry">Асимметрия формы капель</string>
     <string name="rain_amount">Количество капель</string>
     <string name="rain_opacity">Прозрачность эффекта</string>
     <string name="rain_note">Дождь рисуется поверх фото и видео: капли на стекле, дорожки воды и падающие струи. Качество подстраивается под нагрузку и задаётся во вкладке «Графика». Открой предпросмотр, чтобы увидеть эффект на живых обоях.</string>
