@@ -86,12 +86,26 @@ class RainSimulation(private val density: Float) {
             Quality.HIGH -> 1f
         }
         val areaDp = (width / density) * (height / density)
-        val targetStatics =
-            (areaDp / 2200f * (0.15f + rain.dropAmount * 1.6f) * qualityFactor)
-                .toInt().coerceIn(20, 520)
-        val maxSliders = (8 + 40 * rain.dropAmount * qualityFactor).toInt()
-        val maxTrails = (120 + 240 * qualityFactor).toInt()
+        // Нулевое значение действительно выключает капли, а не оставляет
+        // минимальный набор из 20 статичных капель и 8 стекающих.
+        val amount = rain.dropAmount.coerceIn(0f, 1f)
+        val targetStatics = if (amount <= 0.001f) 0 else
+            (areaDp / 2200f * (0.15f + amount * 1.6f) * qualityFactor)
+                .toInt().coerceIn(1, 520)
+        val maxSliders = if (amount <= 0.001f) 0 else
+            (40 * amount * qualityFactor).toInt().coerceAtLeast(1)
+        val maxTrails = if (amount <= 0.001f) 0 else
+            (120 + 240 * qualityFactor).toInt()
         val maxRadius = 11f * unit
+
+        if (amount <= 0.001f) {
+            statics.clear()
+            sliders.clear()
+            trails.clear()
+            filled = true
+            spawnAccumulator = 0f
+            return
+        }
 
         if (!filled) {
             filled = true
@@ -293,13 +307,9 @@ class RainSimulation(private val density: Float) {
         return (0.35f + radiusPx / (9f * density)).coerceAtMost(1f)
     }
 
-    private val dropPath = Path()
-
     /**
-     * Строит асимметричный контур капли для карты высот.
-     * GLSL-композитор продолжает получать ту же ALPHA_8 карту,
-     * но градиент высоты теперь повторяет вытянутую форму капли,
-     * а не идеальную окружность.
+     * Округлая линзообразная капля. Небольшая анимация меняет пропорции,
+     * но не вытягивает верх в острый кончик.
      */
     private fun bump(
         canvas: Canvas,
@@ -312,26 +322,15 @@ class RainSimulation(private val density: Float) {
     ) {
         if (r < 0.3f || amount <= 0f) return
 
-        val lean = kotlin.math.sin(phase) * 0.13f
-        val shoulder = 0.72f + kotlin.math.sin(phase * 1.7f) * 0.07f
-        val tipX = kotlin.math.sin(phase * 0.73f) * 0.12f
-
-        dropPath.reset()
-        dropPath.moveTo(tipX, -1f)
-        dropPath.cubicTo(-0.22f + lean, -0.96f, -shoulder, -0.58f, -0.88f, -0.12f)
-        dropPath.cubicTo(-1.02f, 0.48f, -0.48f, 0.96f, tipX * 0.35f, 1f)
-        dropPath.cubicTo(0.52f + lean, 0.94f, 1.00f, 0.40f, 0.87f - lean * 0.25f, -0.12f)
-        dropPath.cubicTo(shoulder + lean, -0.60f, 0.24f + lean, -0.96f, tipX, -1f)
-        dropPath.close()
+        val wobble = kotlin.math.sin(phase) * 0.045f
+        val widthScale = 1f + wobble
+        val heightScale = stretch * (1f - wobble * 0.5f)
 
         canvas.save()
         canvas.translate(x, y)
-        canvas.scale(r, r * stretch)
+        canvas.scale(r * widthScale, r * heightScale)
         bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
-        canvas.save()
-        canvas.clipPath(dropPath)
-        canvas.drawCircle(0f, 0f, 1f, bumpPaint)
-        canvas.restore()
+        canvas.drawOval(-0.96f, -0.88f, 0.96f, 0.88f, bumpPaint)
         canvas.restore()
     }
 }
