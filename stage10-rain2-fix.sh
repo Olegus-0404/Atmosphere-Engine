@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$HOME/Atmosphere-Engine"
 
-if [ "$(git branch --show-current)" != "stage9" ]; then
-  echo "Остановлено: сначала переключись на stage9."
+if [ "$(git branch --show-current)" != "stage10" ]; then
+  echo "Остановлено: нужна ветка stage10."
   exit 1
 fi
 
@@ -14,7 +14,6 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-git switch -c stage10
 
 python - <<'PY'
 from pathlib import Path
@@ -28,6 +27,20 @@ def replace_once(old, new, label):
     if count != 1:
         raise SystemExit(f"Остановлено: не найден единственный фрагмент «{label}» (найдено: {count}). Файл не будет записан.")
     s = s.replace(old, new, 1)
+
+def replace_all(old, new, label):
+    global s
+    count = s.count(old)
+    if count < 1:
+        raise SystemExit(f"Остановлено: не найден фрагмент «{label}».")
+    s = s.replace(old, new)
+
+def replace_all(old, new, label):
+    global s
+    count = s.count(old)
+    if count < 1:
+        raise SystemExit(f"Остановлено: не найден фрагмент «{label}».")
+    s = s.replace(old, new)
 
 replace_once(
     "import android.graphics.Paint\n",
@@ -53,7 +66,7 @@ replace_once(
     "форма следов"
 )
 
-replace_once(
+replace_all(
     "                d.phase = random.nextFloat() * 6.283f\n                sliders += d",
     "                d.phase = random.nextFloat() * 6.283f\n                d.shapePhase = random.nextFloat() * 6.2831855f\n                sliders += d",
     "форма новых стекающих капель"
