@@ -4,7 +4,7 @@
 
     <!-- Tabs -->
     <string name="tab_wallpapers">Wallpapers</string>
-    <string name="tab_photos">Photos</string>
+    <string name="tab_media">Media</string>
     <string name="tab_graphics">Graphics</string>
     <string name="tab_settings">Settings</string>
 
@@ -13,7 +13,6 @@
     <string name="card_live_wallpaper">Live wallpaper</string>
     <string name="source_label">Source: %1$s</string>
     <string name="source_photo">photo</string>
-    <string name="source_video">video</string>
     <string name="source_none">not selected (neutral background)</string>
     <string name="btn_preview_apply">Preview and apply</string>
     <string name="btn_choose_photo">Choose photo</string>
@@ -25,19 +24,14 @@
     <string name="err_open_wallpaper_setup">Could not open the wallpaper setup</string>
 
     <!-- Photos -->
-    <string name="title_photos">Photos</string>
-    <string name="cd_photo_preview">Photo preview</string>
-    <string name="photo_loading_preview">Loading preview…</string>
-    <string name="photo_empty">No photo selected. Pick an image to use as the base of the live wallpaper.</string>
+    <string name="title_media">Photos and video</string>
+    <string name="cd_media_preview">Preview</string>
+    <string name="media_loading_preview">Loading preview…</string>
+    <string name="media_empty">Nothing selected. Pick a photo or a video to use as the base of the live wallpaper.</string>
     <string name="btn_loading">Loading…</string>
     <string name="btn_replace_photo">Replace photo</string>
-    <string name="btn_remove_photo">Remove photo</string>
-    <string name="btn_choose_video">Choose video</string>
-    <string name="btn_remove_source">Remove source</string>
-    <string name="video_selected_note">Video selected. It will loop as a live wallpaper.</string>
-    <string name="toast_video_selected">Video selected</string>
-    <string name="toast_video_failed">Could not open video. Check its format and file integrity.</string>
-    <string name="photo_note">The selected file is copied into the app, so the wallpaper keeps working even if the original is deleted or moved. If the live wallpaper is already set, the new photo is applied right away.</string>
+    <string name="btn_remove_media">Remove media</string>
+    <string name="media_note">The selected file is copied into the app, so the wallpaper keeps working even if the original is deleted or moved. If the live wallpaper is already set, the new media is applied right away.</string>
     <string name="toast_photo_selected">Photo selected</string>
     <string name="toast_photo_failed">Could not open the file. The format is not supported or the file is damaged.</string>
 
@@ -45,7 +39,7 @@
     <string name="title_graphics">Graphics and performance</string>
     <string name="card_fps_limit">Frame rate limit</string>
     <string name="fps_value">%1$d FPS</string>
-    <string name="fps_note">The engine reads this limit on every frame. While the wallpaper has no animated layers, frames are not drawn continuously, so the difference becomes visible with video and rain.</string>
+    <string name="fps_note">The limit applies to rain and video. Without them the wallpaper is drawn once and does not use battery.</string>
     <string name="card_quality">Effects quality</string>
     <string name="switch_adaptive">Adaptive quality</string>
     <string name="quality_low">Low</string>
@@ -117,4 +111,29 @@
     <string name="material_you">Material You · Material 3</string>
     <string name="card_about">About</string>
     <string name="about_text">Atmosphere Engine: a live wallpaper graphics engine for Android.</string>
+
+    <!-- Video and position -->
+    <string name="tab_weather">Weather</string>
+    <string name="source_video">video</string>
+    <string name="btn_choose_video">Choose video</string>
+    <string name="btn_replace_video">Replace video</string>
+    <string name="toast_video_selected">Video selected</string>
+    <string name="toast_video_import_failed">Could not open the video. The format is not supported or the file is damaged.</string>
+    <string name="toast_video_play_failed">Could not play the video. The wallpaper switched to a neutral background.</string>
+    <string name="card_media_view">Position and scale</string>
+    <string name="switch_video_sound">Video sound</string>
+    <string name="media_zoom">Zoom</string>
+    <string name="media_pos_x">Horizontal position</string>
+    <string name="media_pos_y">Vertical position</string>
+
+    <!-- Weather -->
+    <string name="title_weather">Weather effects</string>
+    <string name="card_rain">Rain</string>
+    <string name="switch_rain">Enable rain</string>
+    <string name="rain_intensity">Intensity</string>
+    <string name="rain_speed">Speed</string>
+    <string name="rain_size">Drop size</string>
+    <string name="rain_amount">Number of drops</string>
+    <string name="rain_opacity">Effect opacity</string>
+    <string name="rain_note">Rain is drawn over the photo and video: drops on glass, water trails and falling streaks. Quality adapts to the load and is set in the Graphics tab. Open the preview to see the effect on the live wallpaper.</string>
 </resources>

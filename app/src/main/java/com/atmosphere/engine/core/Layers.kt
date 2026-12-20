@@ -7,8 +7,8 @@ import android.graphics.Paint
 import android.graphics.Shader
 
 /**
- * Независимый графический слой. Источник (фото/видео) и погодные
- * эффекты реализуют один интерфейс и рисуются стеком по порядку.
+ * Независимый графический слой для программной (Canvas) отрисовки.
+ * Используется как запасной вариант, если OpenGL ES недоступен.
  */
 interface Layer {
     val isAnimated: Boolean
@@ -18,10 +18,6 @@ interface Layer {
     fun update(deltaMs: Long, config: EngineConfig) {}
 
     fun draw(canvas: Canvas, config: EngineConfig)
-
-    fun onPause() {}
-
-    fun onResume() {}
 
     fun release() {}
 }
@@ -33,7 +29,6 @@ class LayerStack(initialSource: Layer) {
 
     private var width = 0
     private var height = 0
-    private var resumed = false
     private val weather = mutableListOf<Layer>()
 
     var source: Layer = initialSource
@@ -47,20 +42,15 @@ class LayerStack(initialSource: Layer) {
         source.release()
         source = layer
         if (width > 0 && height > 0) layer.onSizeChanged(width, height)
-        if (resumed) layer.onResume()
     }
 
     fun addWeather(layer: Layer) {
         weather.add(layer)
         if (width > 0 && height > 0) layer.onSizeChanged(width, height)
-        if (resumed) layer.onResume()
     }
 
     fun removeWeather(layer: Layer) {
-        if (weather.remove(layer)) {
-            layer.onPause()
-            layer.release()
-        }
+        if (weather.remove(layer)) layer.release()
     }
 
     fun onSizeChanged(newWidth: Int, newHeight: Int) {
@@ -78,18 +68,6 @@ class LayerStack(initialSource: Layer) {
     fun draw(canvas: Canvas, config: EngineConfig) {
         source.draw(canvas, config)
         weather.forEach { it.draw(canvas, config) }
-    }
-
-    fun onPause() {
-        resumed = false
-        source.onPause()
-        weather.forEach { it.onPause() }
-    }
-
-    fun onResume() {
-        resumed = true
-        source.onResume()
-        weather.forEach { it.onResume() }
     }
 
     fun release() {

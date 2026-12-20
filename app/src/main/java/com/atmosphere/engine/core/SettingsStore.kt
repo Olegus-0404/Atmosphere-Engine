@@ -28,17 +28,6 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
-    fun isRainEnabled(): Boolean = prefs.getBoolean(KEY_RAIN_ENABLED, false)
-
-    fun rainIntensity(): Float = prefs.getFloat(KEY_RAIN_INTENSITY, 0.55f).coerceIn(0.1f, 1f)
-
-    fun saveRain(enabled: Boolean, intensity: Float) {
-        prefs.edit()
-            .putBoolean(KEY_RAIN_ENABLED, enabled)
-            .putFloat(KEY_RAIN_INTENSITY, intensity.coerceIn(0.1f, 1f))
-            .apply()
-    }
-
     fun loadSource(): SourceSettings {
         val typeName = prefs.getString(KEY_SOURCE_TYPE, SourceType.NONE.name)
             ?: SourceType.NONE.name
@@ -64,6 +53,46 @@ class SettingsStore(context: Context) {
 
     fun clearSource() {
         saveSource(SourceSettings())
+    }
+
+    fun loadRain(): RainConfig {
+        return RainConfig(
+            enabled = prefs.getBoolean(KEY_RAIN_ENABLED, false),
+            intensity = prefs.getFloat(KEY_RAIN_INTENSITY, 0.6f).coerceIn(0f, 1f),
+            speed = prefs.getFloat(KEY_RAIN_SPEED, 1.0f).coerceIn(0.2f, 3f),
+            dropSize = prefs.getFloat(KEY_RAIN_SIZE, 1.0f).coerceIn(0.5f, 2f),
+            dropAmount = prefs.getFloat(KEY_RAIN_AMOUNT, 0.6f).coerceIn(0f, 1f),
+            opacity = prefs.getFloat(KEY_RAIN_OPACITY, 0.85f).coerceIn(0f, 1f)
+        )
+    }
+
+    fun saveRain(rain: RainConfig) {
+        prefs.edit()
+            .putBoolean(KEY_RAIN_ENABLED, rain.enabled)
+            .putFloat(KEY_RAIN_INTENSITY, rain.intensity)
+            .putFloat(KEY_RAIN_SPEED, rain.speed)
+            .putFloat(KEY_RAIN_SIZE, rain.dropSize)
+            .putFloat(KEY_RAIN_AMOUNT, rain.dropAmount)
+            .putFloat(KEY_RAIN_OPACITY, rain.opacity)
+            .apply()
+    }
+
+    fun loadMedia(): MediaConfig {
+        return MediaConfig(
+            soundOn = prefs.getBoolean(KEY_MEDIA_SOUND, false),
+            zoom = prefs.getFloat(KEY_MEDIA_ZOOM, 1.0f).coerceIn(1f, 3f),
+            offsetX = prefs.getFloat(KEY_MEDIA_X, 0f).coerceIn(-1f, 1f),
+            offsetY = prefs.getFloat(KEY_MEDIA_Y, 0f).coerceIn(-1f, 1f)
+        )
+    }
+
+    fun saveMedia(media: MediaConfig) {
+        prefs.edit()
+            .putBoolean(KEY_MEDIA_SOUND, media.soundOn)
+            .putFloat(KEY_MEDIA_ZOOM, media.zoom)
+            .putFloat(KEY_MEDIA_X, media.offsetX)
+            .putFloat(KEY_MEDIA_Y, media.offsetY)
+            .apply()
     }
 
     fun loadLanguage(): String {
@@ -103,5 +132,13 @@ class SettingsStore(context: Context) {
         const val KEY_LANGUAGE = "language"
         const val KEY_RAIN_ENABLED = "rain_enabled"
         const val KEY_RAIN_INTENSITY = "rain_intensity"
+        const val KEY_RAIN_SPEED = "rain_speed"
+        const val KEY_RAIN_SIZE = "rain_size"
+        const val KEY_RAIN_AMOUNT = "rain_amount"
+        const val KEY_RAIN_OPACITY = "rain_opacity"
+        const val KEY_MEDIA_SOUND = "media_sound"
+        const val KEY_MEDIA_ZOOM = "media_zoom"
+        const val KEY_MEDIA_X = "media_x"
+        const val KEY_MEDIA_Y = "media_y"
     }
 }

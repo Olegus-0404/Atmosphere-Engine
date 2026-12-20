@@ -1,0 +1,19 @@
+package com.atmosphere.engine.core
+
+/** Настройки эффекта дождя. Все значения реально участвуют в отрисовке. */
+data class RainConfig(
+    val enabled: Boolean = false,
+    val intensity: Float = 0.6f,
+    val speed: Float = 1.0f,
+    val dropSize: Float = 1.0f,
+    val dropAmount: Float = 0.6f,
+    val opacity: Float = 0.85f
+)
+
+/** Положение и масштаб материала, а также звук видео. */
+data class MediaConfig(
+    val soundOn: Boolean = false,
+    val zoom: Float = 1.0f,
+    val offsetX: Float = 0.0f,
+    val offsetY: Float = 0.0f
+)

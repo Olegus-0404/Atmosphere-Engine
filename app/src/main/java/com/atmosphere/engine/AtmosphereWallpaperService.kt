@@ -14,16 +14,17 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import android.widget.Toast
 import com.atmosphere.engine.core.Background
 import com.atmosphere.engine.core.DefaultBackgroundLayer
 import com.atmosphere.engine.core.ImageLoader
 import com.atmosphere.engine.core.LayerStack
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.PhotoLayer
-import com.atmosphere.engine.core.VideoLayer
-import com.atmosphere.engine.core.RainLayer
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
+import com.atmosphere.engine.gl.DefaultBackground
+import com.atmosphere.engine.gl.GlRenderer
 
 class AtmosphereWallpaperService : WallpaperService() {
 
@@ -33,9 +34,12 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         private val handler = Handler(Looper.getMainLooper())
         private val store = SettingsStore(applicationContext)
+
+        // Программная отрисовка: запасной вариант, если OpenGL ES недоступен.
         private val stack = LayerStack(DefaultBackgroundLayer())
-        private val rainLayer = RainLayer(store.rainIntensity())
-        private var rainAdded = false
+
+        private var gl: GlRenderer? = null
+        private var useCanvas = false
 
         private var config = store.load()
         private var settingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -63,7 +67,7 @@ class AtmosphereWallpaperService : WallpaperService() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         screenOn = false
-                        stopRendering()
+                        updateRendering()
                     }
 
                     Intent.ACTION_SCREEN_ON,
@@ -126,23 +130,11 @@ class AtmosphereWallpaperService : WallpaperService() {
             }
             receiverRegistered = true
 
-            if (store.isRainEnabled()) {
-                stack.addWeather(rainLayer)
-                rainAdded = true
-            }
-
             settingsListener = store.registerListener {
                 handler.post {
                     if (released) return@post
                     config = store.load()
-                    rainLayer.setIntensity(store.rainIntensity())
-                    if (store.isRainEnabled() && !rainAdded) {
-                        stack.addWeather(rainLayer)
-                        rainAdded = true
-                    } else if (!store.isRainEnabled() && rainAdded) {
-                        stack.removeWeather(rainLayer)
-                        rainAdded = false
-                    }
+                    pushConfig()
                     reloadSource()
                     updateRendering()
                 }
@@ -167,9 +159,10 @@ class AtmosphereWallpaperService : WallpaperService() {
             surfaceH = height
             stack.onSizeChanged(width, height)
 
-            if (sizeChanged) {
-                // Размер поверхности изменился: перезагружаем источник
-                // с подходящим разрешением.
+            ensureGl()?.setSurface(holder.surface, width, height)
+
+            // Фото перезагружается под новый размер; видео не перезапускаем.
+            if (sizeChanged && loadedType == SourceType.PHOTO) {
                 loadedVersion = Long.MIN_VALUE
             }
             reloadSource()
@@ -178,11 +171,14 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
             super.onSurfaceRedrawNeeded(holder)
-            drawFrame()
+            val renderer = gl
+            if (renderer != null) renderer.requestRedraw() else drawFrame()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             stopRendering()
+            gl?.setActive(false)
+            gl?.destroySurfaceBlocking()
             super.onSurfaceDestroyed(holder)
         }
 
@@ -201,14 +197,67 @@ class AtmosphereWallpaperService : WallpaperService() {
                 receiverRegistered = false
             }
 
+            gl?.release()
+            gl = null
             stack.release()
             super.onDestroy()
         }
 
+        private fun ensureGl(): GlRenderer? {
+            if (useCanvas || released) return null
+
+            var renderer = gl
+            if (renderer == null) {
+                renderer = GlRenderer(
+                    applicationContext,
+                    onFatal = { handler.post { switchToCanvas() } },
+                    onVideoError = { handler.post { onVideoFailed() } }
+                )
+                gl = renderer
+                renderer.setConfig(config, store.loadRain(), store.loadMedia())
+            }
+            return renderer
+        }
+
+        private fun pushConfig() {
+            gl?.setConfig(config, store.loadRain(), store.loadMedia())
+        }
+
+        /** OpenGL ES недоступен: переходим на программную отрисовку. */
+        private fun switchToCanvas() {
+            if (useCanvas || released) return
+            useCanvas = true
+            gl?.release()
+            gl = null
+            loadedVersion = Long.MIN_VALUE
+            if (surfaceW > 0 && surfaceH > 0) stack.onSizeChanged(surfaceW, surfaceH)
+            reloadSource()
+            updateRendering()
+        }
+
+        private fun onVideoFailed() {
+            if (released) return
+            Toast.makeText(
+                applicationContext,
+                getString(R.string.toast_video_play_failed),
+                Toast.LENGTH_LONG
+            ).show()
+            MediaStorage.clear(applicationContext)
+        }
+
+        private fun showDefault() {
+            val renderer = gl
+            if (renderer != null) {
+                renderer.setPhoto(DefaultBackground.create())
+            } else {
+                stack.setSource(DefaultBackgroundLayer())
+            }
+        }
+
         /**
-         * Загружает выбранный пользователем источник в фоне и подставляет
-         * его в стек слоёв. Если файл пропал или повреждён, возвращается
-         * нейтральный фон, а выбор сбрасывается.
+         * Загружает выбранный пользователем источник в фоне. Если файл
+         * пропал или повреждён, возвращается нейтральный фон, а выбор
+         * сбрасывается.
          */
         private fun reloadSource() {
             if (released || surfaceW <= 0 || surfaceH <= 0) return
@@ -238,9 +287,14 @@ class AtmosphereWallpaperService : WallpaperService() {
                             }
 
                             if (bitmap != null) {
-                                stack.setSource(PhotoLayer(bitmap))
+                                val renderer = gl
+                                if (renderer != null) {
+                                    renderer.setPhoto(bitmap)
+                                } else {
+                                    stack.setSource(PhotoLayer(bitmap))
+                                }
                             } else {
-                                stack.setSource(DefaultBackgroundLayer())
+                                showDefault()
                                 MediaStorage.clear(applicationContext)
                             }
                             updateRendering()
@@ -250,17 +304,20 @@ class AtmosphereWallpaperService : WallpaperService() {
 
                 SourceType.VIDEO -> {
                     val file = MediaStorage.fileFor(applicationContext, source.fileName)
-                    if (file != null) {
-                        stack.setSource(VideoLayer(file))
+                    val renderer = gl
+
+                    if (file != null && renderer != null) {
+                        renderer.setVideo(file)
                     } else {
-                        stack.setSource(DefaultBackgroundLayer())
-                        MediaStorage.clear(applicationContext)
+                        // Файла нет, либо видео недоступно в программном режиме.
+                        showDefault()
+                        if (file == null) MediaStorage.clear(applicationContext)
                     }
                     updateRendering()
                 }
 
                 SourceType.NONE -> {
-                    stack.setSource(DefaultBackgroundLayer())
+                    showDefault()
                     updateRendering()
                 }
             }
@@ -275,7 +332,16 @@ class AtmosphereWallpaperService : WallpaperService() {
         }
 
         private fun updateRendering() {
-            if (!canRender()) {
+            if (released) return
+
+            val allowed = canRender()
+            val renderer = gl
+            if (renderer != null) {
+                renderer.setActive(allowed)
+                return
+            }
+
+            if (!allowed) {
                 stopRendering()
                 return
             }
@@ -292,7 +358,6 @@ class AtmosphereWallpaperService : WallpaperService() {
             if (running || !canRender()) return
 
             running = true
-            stack.onResume()
             lastFrameMs = 0L
             handler.removeCallbacks(frame)
             handler.post(frame)
@@ -301,11 +366,10 @@ class AtmosphereWallpaperService : WallpaperService() {
         private fun stopRendering() {
             running = false
             handler.removeCallbacks(frame)
-            stack.onPause()
         }
 
         private fun drawFrame() {
-            if (!canRender()) return
+            if (gl != null || !canRender()) return
 
             val holder = surfaceHolder
             var canvas: Canvas? = null

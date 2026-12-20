@@ -4,7 +4,7 @@
 
     <!-- Вкладки -->
     <string name="tab_wallpapers">Мои обои</string>
-    <string name="tab_photos">Фото</string>
+    <string name="tab_media">Медиа</string>
     <string name="tab_graphics">Графика</string>
     <string name="tab_settings">Настройки</string>
 
@@ -13,7 +13,6 @@
     <string name="card_live_wallpaper">Живые обои</string>
     <string name="source_label">Источник: %1$s</string>
     <string name="source_photo">фото</string>
-    <string name="source_video">видео</string>
     <string name="source_none">не выбран (нейтральный фон)</string>
     <string name="btn_preview_apply">Предпросмотр и установка</string>
     <string name="btn_choose_photo">Выбрать фото</string>
@@ -25,19 +24,14 @@
     <string name="err_open_wallpaper_setup">Не удалось открыть установку обоев</string>
 
     <!-- Фото -->
-    <string name="title_photos">Фотографии</string>
-    <string name="cd_photo_preview">Предпросмотр фото</string>
-    <string name="photo_loading_preview">Загружаю предпросмотр…</string>
-    <string name="photo_empty">Фото не выбрано. Выбери снимок: он станет основой живых обоев.</string>
+    <string name="title_media">Фото и видео</string>
+    <string name="cd_media_preview">Предпросмотр</string>
+    <string name="media_loading_preview">Загружаю предпросмотр…</string>
+    <string name="media_empty">Материал не выбран. Выбери фото или видео: оно станет основой живых обоев.</string>
     <string name="btn_loading">Загрузка…</string>
     <string name="btn_replace_photo">Заменить фото</string>
-    <string name="btn_remove_photo">Убрать фото</string>
-    <string name="btn_choose_video">Выбрать видео</string>
-    <string name="btn_remove_source">Убрать источник</string>
-    <string name="video_selected_note">Видео выбрано. Оно будет воспроизводиться в цикле на живых обоях.</string>
-    <string name="toast_video_selected">Видео выбрано</string>
-    <string name="toast_video_failed">Не удалось открыть видео. Проверь формат и целостность файла.</string>
-    <string name="photo_note">Выбранный файл копируется внутрь приложения, поэтому обои не пропадут, если оригинал удалить или переместить. Если живые обои уже установлены, новое фото применится сразу.</string>
+    <string name="btn_remove_media">Убрать материал</string>
+    <string name="media_note">Выбранный файл копируется внутрь приложения, поэтому обои не пропадут, если оригинал удалить или переместить. Если живые обои уже установлены, новый материал применится сразу.</string>
     <string name="toast_photo_selected">Фото выбрано</string>
     <string name="toast_photo_failed">Не удалось открыть файл. Формат не поддерживается или файл повреждён.</string>
 
@@ -45,12 +39,8 @@
     <string name="title_graphics">Графика и производительность</string>
     <string name="card_fps_limit">Лимит частоты кадров</string>
     <string name="fps_value">%1$d FPS</string>
-    <string name="fps_note">Движок читает лимит при каждом кадре. Пока на обоях нет анимированных слоёв, кадры не рисуются непрерывно, поэтому разница станет заметна с видео и дождём.</string>
+    <string name="fps_note">Лимит применяется к дождю и видео. Пока их нет, обои рисуются один раз и не расходуют батарею.</string>
     <string name="card_quality">Качество эффектов</string>
-    <string name="card_rain">Погода: дождь</string>
-    <string name="switch_rain">Включить дождь</string>
-    <string name="rain_intensity">Интенсивность: %1$d%%</string>
-    <string name="rain_note">Дождевые штрихи и капли рисуются поверх выбранного фото или видео. Это первая процедурная версия эффекта.</string>
     <string name="switch_adaptive">Адаптивное качество</string>
     <string name="quality_low">Низкое</string>
     <string name="quality_medium">Среднее</string>
@@ -121,4 +111,29 @@
     <string name="material_you">Material You · Material 3</string>
     <string name="card_about">О приложении</string>
     <string name="about_text">Atmosphere Engine: графический движок живых обоев для Android.</string>
+
+    <!-- Видео и положение -->
+    <string name="tab_weather">Погода</string>
+    <string name="source_video">видео</string>
+    <string name="btn_choose_video">Выбрать видео</string>
+    <string name="btn_replace_video">Заменить видео</string>
+    <string name="toast_video_selected">Видео выбрано</string>
+    <string name="toast_video_import_failed">Не удалось открыть видео. Формат не поддерживается или файл повреждён.</string>
+    <string name="toast_video_play_failed">Не удалось воспроизвести видео. Обои переключены на нейтральный фон.</string>
+    <string name="card_media_view">Положение и масштаб</string>
+    <string name="switch_video_sound">Звук видео</string>
+    <string name="media_zoom">Масштаб</string>
+    <string name="media_pos_x">Положение по горизонтали</string>
+    <string name="media_pos_y">Положение по вертикали</string>
+
+    <!-- Погода -->
+    <string name="title_weather">Погодные эффекты</string>
+    <string name="card_rain">Дождь</string>
+    <string name="switch_rain">Включить дождь</string>
+    <string name="rain_intensity">Интенсивность</string>
+    <string name="rain_speed">Скорость</string>
+    <string name="rain_size">Размер капель</string>
+    <string name="rain_amount">Количество капель</string>
+    <string name="rain_opacity">Прозрачность эффекта</string>
+    <string name="rain_note">Дождь рисуется поверх фото и видео: капли на стекле, дорожки воды и падающие струи. Качество подстраивается под нагрузку и задаётся во вкладке «Графика». Открой предпросмотр, чтобы увидеть эффект на живых обоях.</string>
 </resources>

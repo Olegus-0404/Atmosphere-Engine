@@ -81,6 +81,7 @@ import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
+import com.atmosphere.engine.core.VideoProbe
 
 class MainActivity : ComponentActivity() {
 
@@ -155,12 +156,11 @@ fun AtmosphereApp() {
     val store = remember { SettingsStore(context) }
 
     var config by remember { mutableStateOf(store.load()) }
+    var rain by remember { mutableStateOf(store.loadRain()) }
+    var media by remember { mutableStateOf(store.loadMedia()) }
     var source by remember { mutableStateOf(store.loadSource()) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var importing by remember { mutableStateOf(false) }
-    var importingVideo by remember { mutableStateOf(false) }
-    var rainEnabled by remember { mutableStateOf(store.isRainEnabled()) }
-    var rainIntensity by remember { mutableFloatStateOf(store.rainIntensity()) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
@@ -206,14 +206,18 @@ fun AtmosphereApp() {
         onDispose { cancelled = true }
     }
 
-    // Предпросмотр фото загружается в фоне.
+    // Предпросмотр фото или первого кадра видео загружается в фоне.
     DisposableEffect(source.version, source.type) {
         var cancelled = false
 
-        if (source.type == SourceType.PHOTO) {
+        if (source.type != SourceType.NONE) {
             val file = MediaStorage.fileFor(context, source.fileName)
+            val isVideo = source.type == SourceType.VIDEO
             Background.run {
-                val bitmap = file?.let { ImageLoader.decodePreview(it, 720) }
+                val bitmap = file?.let {
+                    if (isVideo) VideoProbe.previewFrame(it, 720)
+                    else ImageLoader.decodePreview(it, 720)
+                }
                 Background.post {
                     if (cancelled) {
                         bitmap?.recycle()
@@ -255,14 +259,17 @@ fun AtmosphereApp() {
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            importingVideo = true
+            importing = true
             Background.run {
                 val ok = MediaStorage.importVideo(context, uri)
                 Background.post {
-                    importingVideo = false
+                    importing = false
                     Toast.makeText(
                         context,
-                        context.getString(if (ok) R.string.toast_video_selected else R.string.toast_video_failed),
+                        context.getString(
+                            if (ok) R.string.toast_video_selected
+                            else R.string.toast_video_import_failed
+                        ),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -293,11 +300,12 @@ fun AtmosphereApp() {
 
     val tabs = listOf(
         stringResource(R.string.tab_wallpapers),
-        stringResource(R.string.tab_photos),
+        stringResource(R.string.tab_media),
+        stringResource(R.string.tab_weather),
         stringResource(R.string.tab_graphics),
         stringResource(R.string.tab_settings)
     )
-    val icons = listOf("⌂", "▣", "▦", "⚙")
+    val icons = listOf("⌂", "▣", "☂", "▦", "⚙")
 
     Scaffold(
         bottomBar = {
@@ -395,7 +403,7 @@ fun AtmosphereApp() {
 
                 1 -> {
                     Text(
-                        stringResource(R.string.title_photos),
+                        stringResource(R.string.title_media),
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -406,23 +414,21 @@ fun AtmosphereApp() {
                         ) {
                             val shot = preview
 
-                            if (source.type == SourceType.PHOTO && shot != null) {
+                            if (source.type != SourceType.NONE && shot != null) {
                                 Image(
                                     bitmap = shot,
                                     contentDescription =
-                                        stringResource(R.string.cd_photo_preview),
+                                        stringResource(R.string.cd_media_preview),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(320.dp)
                                         .clip(RoundedCornerShape(24.dp))
                                 )
-                            } else if (source.type == SourceType.PHOTO) {
-                                Text(stringResource(R.string.photo_loading_preview))
-                            } else if (source.type == SourceType.VIDEO) {
-                                Text(stringResource(R.string.video_selected_note))
+                            } else if (source.type != SourceType.NONE) {
+                                Text(stringResource(R.string.media_loading_preview))
                             } else {
-                                Text(stringResource(R.string.photo_empty))
+                                Text(stringResource(R.string.media_empty))
                             }
 
                             Button(
@@ -440,14 +446,15 @@ fun AtmosphereApp() {
                                     stringResource(
                                         when {
                                             importing -> R.string.btn_loading
-                                            source.type == SourceType.PHOTO -> R.string.btn_replace_photo
+                                            source.type == SourceType.PHOTO ->
+                                                R.string.btn_replace_photo
                                             else -> R.string.btn_choose_photo
                                         }
                                     )
                                 )
                             }
 
-                            OutlinedButton(
+                            Button(
                                 onClick = {
                                     pickVideo.launch(
                                         PickVisualMediaRequest(
@@ -455,10 +462,19 @@ fun AtmosphereApp() {
                                         )
                                     )
                                 },
-                                enabled = !importingVideo,
+                                enabled = !importing,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(stringResource(if (importingVideo) R.string.btn_loading else R.string.btn_choose_video))
+                                Text(
+                                    stringResource(
+                                        when {
+                                            importing -> R.string.btn_loading
+                                            source.type == SourceType.VIDEO ->
+                                                R.string.btn_replace_video
+                                            else -> R.string.btn_choose_video
+                                        }
+                                    )
+                                )
                             }
 
                             if (source.type != SourceType.NONE) {
@@ -466,7 +482,7 @@ fun AtmosphereApp() {
                                     onClick = { MediaStorage.clear(context) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(stringResource(R.string.btn_remove_source))
+                                    Text(stringResource(R.string.btn_remove_media))
                                 }
                             }
 
@@ -477,12 +493,146 @@ fun AtmosphereApp() {
                                 Text(stringResource(R.string.btn_preview_apply))
                             }
 
-                            Text(stringResource(R.string.photo_note))
+                            Text(stringResource(R.string.media_note))
+                        }
+                    }
+
+                    if (source.type != SourceType.NONE) {
+                        Card {
+                            Column(
+                                Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    stringResource(R.string.card_media_view),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+
+                                if (source.type == SourceType.VIDEO) {
+                                    SwitchRow(
+                                        stringResource(R.string.switch_video_sound),
+                                        media.soundOn
+                                    ) {
+                                        media = media.copy(soundOn = it)
+                                        store.saveMedia(media)
+                                    }
+                                }
+
+                                SettingSlider(
+                                    stringResource(R.string.media_zoom),
+                                    media.zoom,
+                                    1f..3f,
+                                    { "%.1f×".format(it) }
+                                ) {
+                                    media = media.copy(zoom = it)
+                                    store.saveMedia(media)
+                                }
+                                SettingSlider(
+                                    stringResource(R.string.media_pos_x),
+                                    media.offsetX,
+                                    -1f..1f,
+                                    { "%.2f".format(it) }
+                                ) {
+                                    media = media.copy(offsetX = it)
+                                    store.saveMedia(media)
+                                }
+                                SettingSlider(
+                                    stringResource(R.string.media_pos_y),
+                                    media.offsetY,
+                                    -1f..1f,
+                                    { "%.2f".format(it) }
+                                ) {
+                                    media = media.copy(offsetY = it)
+                                    store.saveMedia(media)
+                                }
+                            }
                         }
                     }
                 }
 
                 2 -> {
+                    Text(
+                        stringResource(R.string.title_weather),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.card_rain),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+
+                            SwitchRow(
+                                stringResource(R.string.switch_rain),
+                                rain.enabled
+                            ) {
+                                rain = rain.copy(enabled = it)
+                                store.saveRain(rain)
+                            }
+
+                            SettingSlider(
+                                stringResource(R.string.rain_intensity),
+                                rain.intensity,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(intensity = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_speed),
+                                rain.speed,
+                                0.2f..3f,
+                                { "%.1f×".format(it) }
+                            ) {
+                                rain = rain.copy(speed = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_size),
+                                rain.dropSize,
+                                0.5f..2f,
+                                { "%.1f×".format(it) }
+                            ) {
+                                rain = rain.copy(dropSize = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_amount),
+                                rain.dropAmount,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(dropAmount = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_opacity),
+                                rain.opacity,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(opacity = it)
+                                store.saveRain(rain)
+                            }
+
+                            Text(stringResource(R.string.rain_note))
+
+                            Button(
+                                onClick = { openWallpaperPreview(context) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.btn_preview_apply))
+                            }
+                        }
+                    }
+                }
+
+                3 -> {
                     Text(
                         stringResource(R.string.title_graphics),
                         style = MaterialTheme.typography.headlineMedium
@@ -542,25 +692,11 @@ fun AtmosphereApp() {
                         }
                     }
 
-                    Card {
-                        Column(
-                            Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(stringResource(R.string.card_rain), style = MaterialTheme.typography.titleMedium)
-                            SettingSwitch(stringResource(R.string.switch_rain), rainEnabled) {
-                                rainEnabled = it
-                                store.saveRain(rainEnabled, rainIntensity)
-                            }
-                            Text(stringResource(R.string.rain_intensity, (rainIntensity * 100).toInt()))
-                            Slider(
-                                value = rainIntensity,
-                                onValueChange = { rainIntensity = it },
-                                onValueChangeFinished = { store.saveRain(rainEnabled, rainIntensity) },
-                                valueRange = 0.1f..1f
-                            )
-                            Text(stringResource(R.string.rain_note))
-                        }
+                    SettingSwitch(
+                        stringResource(R.string.switch_adaptive),
+                        config.adaptiveQuality
+                    ) {
+                        apply(config.copy(adaptiveQuality = it))
                     }
 
                     Card {
@@ -703,16 +839,9 @@ fun AtmosphereApp() {
                             }
                         }
                     }
-
-                    SettingSwitch(
-                        stringResource(R.string.switch_adaptive),
-                        config.adaptiveQuality
-                    ) {
-                        apply(config.copy(adaptiveQuality = it))
-                    }
                 }
 
-                3 -> {
+                4 -> {
                     Text(
                         stringResource(R.string.title_settings),
                         style = MaterialTheme.typography.headlineMedium
@@ -851,6 +980,55 @@ fun IconChoice(
             title,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun SettingSlider(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    format: (Float) -> String,
+    onFinished: (Float) -> Unit
+) {
+    var local by remember(value) { mutableFloatStateOf(value) }
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(format(local), style = MaterialTheme.typography.bodyMedium)
+        }
+        Slider(
+            value = local,
+            onValueChange = { local = it },
+            onValueChangeFinished = { onFinished(local) },
+            valueRange = range
+        )
+    }
+}
+
+@Composable
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
         )
     }
 }

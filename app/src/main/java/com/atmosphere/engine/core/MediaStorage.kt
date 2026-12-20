@@ -65,49 +65,40 @@ object MediaStorage {
         }
     }
 
-
-    /** Импорт видео в приватное хранилище приложения. */
+    /** Вызывать только из фонового потока. Возвращает true при успехе. */
     fun importVideo(context: Context, uri: Uri): Boolean {
         val directory = dir(context)
         val temp = File(directory, "video_tmp")
+
         try {
-            val input = context.contentResolver.openInputStream(uri) ?: return false
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return false
             input.use { source ->
                 temp.outputStream().use { target -> source.copyTo(target) }
             }
-            if (!temp.isFile || temp.length() < 1024L) {
+
+            if (!VideoProbe.isPlayable(temp)) {
                 temp.delete()
                 return false
             }
-            val retriever = android.media.MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(temp.absolutePath)
-                val duration = retriever.extractMetadata(
-                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
-                )?.toLongOrNull() ?: 0L
-                val frame = retriever.getFrameAtTime(0L)
-                if (duration <= 0L || frame == null) {
-                    frame?.recycle()
-                    temp.delete()
-                    return false
-                }
-                frame.recycle()
-            } finally {
-                try { retriever.release() } catch (_: Exception) {}
-            }
-            val previous = SettingsStore(context).loadSource()
+
+            val store = SettingsStore(context)
+            val previous = store.loadSource()
+
             val version = System.currentTimeMillis()
-            val target = File(directory, "video_$version.mp4")
+            val target = File(directory, "video_$version")
             if (!temp.renameTo(target)) {
                 temp.delete()
                 return false
             }
-            SettingsStore(context).saveSource(
+
+            store.saveSource(
                 SourceSettings(SourceType.VIDEO, version, target.name)
             )
+
             previous.fileName?.let { File(directory, File(it).name).delete() }
             return true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             temp.delete()
             return false
         }
