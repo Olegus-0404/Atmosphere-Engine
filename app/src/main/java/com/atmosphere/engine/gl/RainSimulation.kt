@@ -43,6 +43,8 @@ class RainSimulation(private val density: Float) {
     private val sliders = ArrayList<Drop>()
     private val trails = ArrayList<Drop>()
 
+    private val dropPath = Path()
+
     private var width = 0
     private var height = 0
     private var filled = false
@@ -114,6 +116,11 @@ class RainSimulation(private val density: Float) {
 
         val dt = (dtIn * rain.speed).coerceIn(0f, 0.08f)
         if (dt <= 0f) return
+
+        // Медленная индивидуальная деформация контура каждой капли.
+        for (drop in statics) drop.shapePhase += dt * 0.34f
+        for (drop in sliders) drop.shapePhase += dt * 0.48f
+        for (drop in trails) drop.shapePhase += dt * 0.26f
 
         // 1. Конденсат растёт; достигнув порога, капля срывается вниз.
         var i = statics.size - 1
@@ -308,8 +315,8 @@ class RainSimulation(private val density: Float) {
     }
 
     /**
-     * Округлая линзообразная капля. Небольшая анимация меняет пропорции,
-     * но не вытягивает верх в острый кончик.
+     * Органический контур линзы: мягкие волны разной частоты дают
+     * асимметрию без острых углов. Фаза медленно меняется со временем.
      */
     private fun bump(
         canvas: Canvas,
@@ -322,15 +329,35 @@ class RainSimulation(private val density: Float) {
     ) {
         if (r < 0.3f || amount <= 0f) return
 
-        val wobble = kotlin.math.sin(phase) * 0.045f
-        val widthScale = 1f + wobble
-        val heightScale = stretch * (1f - wobble * 0.5f)
+        val segments = 32
+        val points = ArrayList<Pair<Float, Float>>(segments)
+        for (i in 0 until segments) {
+            val angle = (i.toFloat() / segments) * 6.2831855f
+            val wave = 1f +
+                kotlin.math.sin(angle * 3f + phase) * 0.045f +
+                kotlin.math.sin(angle * 5f - phase * 1.31f) * 0.026f +
+                kotlin.math.cos(angle * 2f + phase * 0.73f) * 0.018f
+            val px = kotlin.math.cos(angle) * wave
+            val py = kotlin.math.sin(angle) * wave * stretch
+            points += px to py
+        }
+
+        dropPath.reset()
+        for (i in 0 until segments) {
+            val a = points[i]
+            val b = points[(i + 1) % segments]
+            val midX = (a.first + b.first) * 0.5f
+            val midY = (a.second + b.second) * 0.5f
+            if (i == 0) dropPath.moveTo(midX, midY)
+            dropPath.quadTo(a.first, a.second, midX, midY)
+        }
+        dropPath.close()
 
         canvas.save()
         canvas.translate(x, y)
-        canvas.scale(r * widthScale, r * heightScale)
+        canvas.scale(r, r)
         bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
-        canvas.drawOval(-0.96f, -0.88f, 0.96f, 0.88f, bumpPaint)
+        canvas.drawPath(dropPath, bumpPaint)
         canvas.restore()
     }
 }
