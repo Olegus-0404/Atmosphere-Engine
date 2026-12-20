@@ -3,12 +3,12 @@ package com.atmosphere.engine.gl
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.RainConfig
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -18,38 +18,53 @@ import kotlin.random.Random
 /**
  * Симуляция капель на стекле (CPU) и отрисовка карты высот.
  *
- * Идея симуляции: мелкий конденсат растёт, при достижении порога капля
- * срывается и скользит вниз рывками (залипает и снова разгоняется),
- * собирает конденсат на пути, оставляет цепочку мелких капель и сливается
- * с другими скользящими каплями. Все размеры заданы в dp, поэтому на
- * любой плотности экрана капли выглядят одинаково.
+ * Капли ведут себя как настоящие: мелкий конденсат растёт, при достижении
+ * порога капля срывается и скользит вниз рывками, собирает конденсат на
+ * пути, оставляет цепочку мелких капель и сливается с другими.
+ *
+ * Форма каждой капли уникальна и неидеальна: у неё свои пропорции, наклон,
+ * перекос и одна-две боковые «дольки». Форма медленно дышит, при срыве и
+ * слиянии капля коротко деформируется, стекающая капля вытягивается в
+ * каплевидную форму с хвостиком. Капли плавно появляются и растворяются.
+ * Все размеры заданы в dp.
  */
 class RainSimulation(private val density: Float) {
 
     private class Drop(var x: Float, var y: Float, var r: Float) {
         var vy = 0f
         var alpha = 1f
+        var age = 0f
+        var fadeIn = 0.8f
+        var fadeRate = 0f
         var phase = 0f
         var threshold = 0f
         var growth = 0f
         var running = true
         var phaseTimer = 0f
         var trailTimer = 0f
-        var shapePhase = 0f
+
+        // Индивидуальная форма.
+        var aspect = 1f
+        var angle = 0f
+        var skew = 0f
+        var drift = 0f
+        var driftPhase = 0f
+        var lobeAngle = 0f
+        var lobeDist = 0.5f
+        var lobeScale = 0.5f
+        var lobe2Angle = 0f
+        var lobe2Scale = 0.3f
+
+        // Кратковременная деформация (срыв, слияние).
+        var deform = 0f
+        var deformPhase = 0f
     }
 
     private val random = Random(System.nanoTime())
     private val statics = ArrayList<Drop>()
     private val sliders = ArrayList<Drop>()
     private val trails = ArrayList<Drop>()
-
-    private val dropPath = Path()
-    private val tailPath = Path()
-    private var asymmetry = 0.55f
-    private val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        style = Paint.Style.FILL
-    }
+    private val fading = ArrayList<Drop>()
 
     private var width = 0
     private var height = 0
@@ -80,9 +95,54 @@ class RainSimulation(private val density: Float) {
         statics.clear()
         sliders.clear()
         trails.clear()
+        fading.clear()
         filled = false
         spawnAccumulator = 0f
     }
+
+    // ------------------------------------------------------------------
+    // Форма
+    // ------------------------------------------------------------------
+
+    private fun randomizeShape(d: Drop) {
+        d.aspect = 0.74f + random.nextFloat() * 0.56f
+        d.angle = random.nextFloat() * 3.1416f
+        d.skew = (random.nextFloat() - 0.5f) * 0.6f
+        d.drift = (random.nextFloat() - 0.5f) * 0.3f
+        d.driftPhase = random.nextFloat() * 6.283f
+        d.lobeAngle = random.nextFloat() * 6.283f
+        d.lobeDist = 0.35f + random.nextFloat() * 0.4f
+        d.lobeScale = 0.35f + random.nextFloat() * 0.32f
+        d.lobe2Angle = d.lobeAngle + 1.8f + random.nextFloat() * 2.0f
+        d.lobe2Scale = 0.22f + random.nextFloat() * 0.22f
+    }
+
+    private fun copyShape(from: Drop, to: Drop) {
+        to.aspect = from.aspect
+        to.angle = from.angle
+        to.skew = from.skew
+        to.drift = from.drift
+        to.driftPhase = from.driftPhase
+        to.lobeAngle = from.lobeAngle
+        to.lobeDist = from.lobeDist
+        to.lobeScale = from.lobeScale
+        to.lobe2Angle = from.lobe2Angle
+        to.lobe2Scale = from.lobe2Scale
+        to.age = from.age
+    }
+
+    /** Медленное «дыхание» формы и затухание деформации. */
+    private fun tick(d: Drop, dt: Float) {
+        d.age += dt
+        d.driftPhase += dt * 1.1f
+        d.angle += d.drift * dt
+        d.deform *= max(0f, 1f - dt * 3.2f)
+        d.deformPhase += dt * 16f
+    }
+
+    // ------------------------------------------------------------------
+    // Симуляция
+    // ------------------------------------------------------------------
 
     fun update(dtIn: Float, rain: RainConfig, quality: Quality) {
         if (width <= 0 || height <= 0) return
@@ -94,27 +154,12 @@ class RainSimulation(private val density: Float) {
             Quality.HIGH -> 1f
         }
         val areaDp = (width / density) * (height / density)
-        // Нулевое значение действительно выключает капли, а не оставляет
-        // минимальный набор из 20 статичных капель и 8 стекающих.
-        val amount = rain.dropAmount.coerceIn(0f, 1f)
-        asymmetry = rain.dropAsymmetry.coerceIn(0f, 1f)
-        val targetStatics = if (amount <= 0.001f) 0 else
-            (areaDp / 2200f * (0.15f + amount * 1.6f) * qualityFactor)
-                .toInt().coerceIn(1, 520)
-        val maxSliders = if (amount <= 0.001f) 0 else
-            (40 * amount * qualityFactor).toInt().coerceAtLeast(1)
-        val maxTrails = if (amount <= 0.001f) 0 else
-            (120 + 240 * qualityFactor).toInt()
+        val targetStatics =
+            (areaDp / 2200f * (0.15f + rain.dropAmount * 1.6f) * qualityFactor)
+                .toInt().coerceIn(20, 520)
+        val maxSliders = (8 + 40 * rain.dropAmount * qualityFactor).toInt()
+        val maxTrails = (120 + 240 * qualityFactor).toInt()
         val maxRadius = 11f * unit
-
-        if (amount <= 0.001f) {
-            statics.clear()
-            sliders.clear()
-            trails.clear()
-            filled = true
-            spawnAccumulator = 0f
-            return
-        }
 
         if (!filled) {
             filled = true
@@ -124,24 +169,23 @@ class RainSimulation(private val density: Float) {
         val dt = (dtIn * rain.speed).coerceIn(0f, 0.08f)
         if (dt <= 0f) return
 
-        // Медленная индивидуальная деформация контура каждой капли.
-        for (drop in statics) drop.shapePhase += dt * 0.34f
-        for (drop in sliders) drop.shapePhase += dt * 0.48f
-        for (drop in trails) drop.shapePhase += dt * 0.26f
-
         // 1. Конденсат растёт; достигнув порога, капля срывается вниз.
         var i = statics.size - 1
         while (i >= 0) {
             val s = statics[i]
+            tick(s, dt)
             if (s.r < s.threshold) {
                 s.r += s.growth * unit * dt * (0.4f + rain.intensity)
             } else if (sliders.size < maxSliders) {
                 statics.removeAt(i)
                 val d = Drop(s.x, s.y, s.r * 1.05f)
+                copyShape(s, d)
                 d.running = true
                 d.phaseTimer = 0.3f + random.nextFloat() * 0.8f
                 d.phase = random.nextFloat() * 6.283f
-                d.shapePhase = random.nextFloat() * 6.2831855f
+                // Срыв: капля коротко «вздрагивает».
+                d.deform = 0.3f
+                d.deformPhase = 0f
                 sliders += d
             }
             i--
@@ -151,6 +195,8 @@ class RainSimulation(private val density: Float) {
         i = sliders.size - 1
         while (i >= 0) {
             val d = sliders[i]
+            tick(d, dt)
+
             val radiusDp = d.r / density
             val terminal = (28f + 7f * radiusDp) * density
 
@@ -174,7 +220,7 @@ class RainSimulation(private val density: Float) {
             d.phase += dt * 5.5f
             d.x += sin(d.phase) * d.vy * dt * 0.05f
 
-            // Собирает неподвижные капли на своём пути.
+            // Собирает неподвижные капли на своём пути: они плавно впитываются.
             val reach = d.r * 0.9f
             var j = statics.size - 1
             while (j >= 0) {
@@ -184,12 +230,15 @@ class RainSimulation(private val density: Float) {
                 val rr = reach + s.r * 0.5f
                 if (dx * dx + dy * dy < rr * rr) {
                     d.r = min(maxRadius, sqrt(d.r * d.r + 0.5f * s.r * s.r))
+                    d.deform = min(0.35f, d.deform + 0.1f)
                     statics.removeAt(j)
+                    s.fadeRate = 7f
+                    fading += s
                 }
                 j--
             }
 
-            // Оставляет цепочку мелких капель.
+            // Оставляет цепочку мелких капель неправильной формы.
             d.trailTimer -= dt
             if (d.trailTimer <= 0f &&
                 d.vy > 10f * density &&
@@ -198,15 +247,16 @@ class RainSimulation(private val density: Float) {
                 d.trailTimer = 0.03f + random.nextFloat() * 0.05f
                 val t = Drop(
                     d.x + (random.nextFloat() - 0.5f) * d.r * 0.8f,
-                    d.y - d.r * (0.7f + random.nextFloat() * 0.8f),
+                    d.y - d.r * (0.9f + random.nextFloat() * 0.8f),
                     d.r * (0.16f + random.nextFloat() * 0.2f)
                 )
+                randomizeShape(t)
                 t.alpha = 0.55f + random.nextFloat() * 0.35f
-                t.shapePhase = d.shapePhase + (random.nextFloat() - 0.5f) * 0.7f
+                t.fadeIn = 0.15f
                 trails += t
             }
 
-            if (d.y - d.r > height + 12f * density) sliders.removeAt(i)
+            if (d.y - d.r * 3f > height + 12f * density) sliders.removeAt(i)
             i--
         }
 
@@ -217,37 +267,51 @@ class RainSimulation(private val density: Float) {
         i = trails.size - 1
         while (i >= 0) {
             val t = trails[i]
+            tick(t, dt)
             t.alpha -= dt * 0.4f
             t.r *= (1f - dt * 0.12f)
             if (t.alpha <= 0.03f || t.r < 0.45f * density) trails.removeAt(i)
             i--
         }
 
-        // 5. Новые капли конденсата (не больше трёх за кадр, без рывков).
+        // 5. Исчезающие капли тают, а не пропадают мгновенно.
+        i = fading.size - 1
+        while (i >= 0) {
+            val f = fading[i]
+            tick(f, dt)
+            f.alpha -= dt * f.fadeRate
+            if (f.alpha <= 0.02f) fading.removeAt(i)
+            i--
+        }
+
+        // 6. Новые капли конденсата появляются плавно (не больше трёх за кадр).
         var spawned = 0
         while (statics.size < targetStatics && spawned < 3) {
             statics += newStatic(unit, false)
             spawned++
         }
-        var removed = 0
-        while (statics.size > targetStatics * 1.2f && removed < 3) {
-            statics.removeAt(0)
-            removed++
+        var culled = 0
+        while (statics.size > targetStatics * 1.2f && culled < 3) {
+            val old = statics.removeAt(0)
+            old.fadeRate = 1.2f
+            fading += old
+            culled++
         }
 
-        // 6. Свежие капли, стекающие сверху.
+        // 7. Свежие капли, стекающие сверху.
         spawnAccumulator += dt * (0.15f + 1.2f * rain.intensity) *
             (0.3f + rain.dropAmount)
         while (spawnAccumulator >= 1f) {
             spawnAccumulator -= 1f
             if (sliders.size < maxSliders) {
                 val r = (3f + random.nextFloat() * 4f) * unit
-                val d = Drop(random.nextFloat() * width, -r, r)
+                val d = Drop(random.nextFloat() * width, -r * 2f, r)
+                randomizeShape(d)
+                d.age = 10f
                 d.running = true
                 d.vy = (28f + 7f * (r / density)) * density * 0.4f
                 d.phaseTimer = 0.5f + random.nextFloat() * 1.5f
                 d.phase = random.nextFloat() * 6.283f
-                d.shapePhase = random.nextFloat() * 6.2831855f
                 sliders += d
             }
         }
@@ -267,7 +331,9 @@ class RainSimulation(private val density: Float) {
         )
         d.threshold = thresholdDp * unit
         d.growth = 0.25f + random.nextFloat() * 0.6f
-        d.shapePhase = random.nextFloat() * 6.2831855f
+        d.fadeIn = 0.9f
+        d.age = if (grown) 10f else 0f
+        randomizeShape(d)
         return d
     }
 
@@ -291,6 +357,12 @@ class RainSimulation(private val density: Float) {
                     a.r = min(maxRadius, sqrt(total))
                     a.vy = max(a.vy, b.vy)
                     a.running = true
+                    // Слияние: капля заметно вздрагивает и перенимает
+                    // боковую дольку второй капли.
+                    a.deform = 0.4f
+                    a.deformPhase = 0f
+                    a.lobeAngle = b.lobeAngle
+                    a.lobeScale = max(a.lobeScale, b.lobeScale)
                     sliders.removeAt(j)
                     merged = true
                     break
@@ -301,116 +373,156 @@ class RainSimulation(private val density: Float) {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Карта высот
+    // ------------------------------------------------------------------
+
     /** Рисует карту высот в ALPHA_8 битмапу. scale: пикселей экрана на пиксель карты. */
-    fun paint(canvas: Canvas, scale: Int) {
+    fun paint(canvas: Canvas, scale: Int, quality: Quality) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val inv = 1f / scale
-
-        for (s in statics) {
-            bump(canvas, s.x * inv, s.y * inv, s.r * inv, 0.92f, amplitude(s.r), s.shapePhase)
+        val detail = when (quality) {
+            Quality.LOW -> 0
+            Quality.MEDIUM -> 1
+            Quality.HIGH -> 2
         }
-        for (t in trails) {
-            bump(canvas, t.x * inv, t.y * inv, t.r * inv, 1.12f, amplitude(t.r) * t.alpha, t.shapePhase)
-        }
-        for (d in sliders) {
-            val speedLimit = (28f + 7f * (d.r / density)) * density
-            val speed = (d.vy / speedLimit.coerceAtLeast(1f)).coerceIn(0f, 1f)
-            val x = d.x * inv
-            val y = d.y * inv
-            val radius = d.r * inv
-            drawRunoffTail(canvas, x, y, radius, speed, amplitude(d.r) * 0.42f)
-            val verticalStretch = 1.42f + speed * 1.05f
-            bump(canvas, x, y, radius, verticalStretch, amplitude(d.r), d.shapePhase)
-        }
-    }
 
-    /**
-     * Полупрозрачная вытянутая дорожка за движущейся каплей.
-     * Она сужается кверху и становится длиннее при ускорении.
-     */
-    private fun drawRunoffTail(
-        canvas: Canvas,
-        x: Float,
-        y: Float,
-        r: Float,
-        speed: Float,
-        amount: Float
-    ) {
-        if (r < 0.35f || amount <= 0f || speed < 0.08f) return
-
-        val length = (1.1f + speed * 2.8f)
-        val halfWidth = 0.22f + speed * 0.10f
-        tailPath.reset()
-        tailPath.moveTo(-halfWidth * 0.25f, -0.45f)
-        tailPath.cubicTo(
-            -halfWidth, -length * 0.35f,
-            -halfWidth * 0.75f, -length * 0.78f,
-            0f, -length
-        )
-        tailPath.cubicTo(
-            halfWidth * 0.75f, -length * 0.78f,
-            halfWidth, -length * 0.35f,
-            halfWidth * 0.25f, -0.45f
-        )
-        tailPath.close()
-
-        canvas.save()
-        canvas.translate(x, y)
-        canvas.scale(r, r)
-        tailPaint.alpha = (amount * 255f).toInt().coerceIn(0, 110)
-        canvas.drawPath(tailPath, tailPaint)
-        canvas.restore()
+        for (s in statics) drawDrop(canvas, s, inv, detail, false)
+        for (f in fading) drawDrop(canvas, f, inv, detail, false)
+        for (t in trails) drawDrop(canvas, t, inv, 0, false)
+        for (d in sliders) drawDrop(canvas, d, inv, detail, true)
     }
 
     private fun amplitude(radiusPx: Float): Float {
         return (0.35f + radiusPx / (9f * density)).coerceAtMost(1f)
     }
 
-    /**
-     * Органический контур линзы: мягкие волны разной частоты дают
-     * асимметрию без острых углов. Фаза медленно меняется со временем.
-     */
-    private fun bump(
+    private fun ramp(d: Drop): Float {
+        val t = (d.age / d.fadeIn).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    private fun drawDrop(
+        canvas: Canvas,
+        d: Drop,
+        inv: Float,
+        detail: Int,
+        slider: Boolean
+    ) {
+        val fade = ramp(d) * d.alpha
+        if (fade <= 0.01f) return
+
+        val r = d.r * inv
+        if (r < 0.3f) return
+
+        val amount = amplitude(d.r) * fade
+        val cx = d.x * inv
+        val cy = d.y * inv
+
+        // Площадь сохраняется, пропорции слегка «дышат».
+        val breathe = 1f + 0.05f * sin(d.driftPhase * 1.7f)
+        val aspect = (d.aspect * breathe).coerceIn(0.6f, 1.6f)
+        var rx = r * sqrt(aspect)
+        var ry = r / sqrt(aspect)
+
+        // Кратковременная деформация при срыве и слиянии.
+        val squash = d.deform * sin(d.deformPhase)
+        rx *= 1f - 0.5f * squash
+        ry *= 1f + squash
+
+        var angle = d.angle
+        var skew = d.skew
+        var speedFraction = 0f
+
+        if (slider) {
+            val terminal = (28f + 7f * (d.r / density)) * density
+            speedFraction = (d.vy / terminal).coerceIn(0f, 1f)
+
+            // Стекающая капля вытянута вдоль движения и слегка качается.
+            val stretch = 1.1f + 0.4f * speedFraction
+            ry *= stretch
+            rx /= sqrt(stretch)
+            val lean = sin(d.phase) * 0.12f * speedFraction
+            angle = lean + d.angle * (1f - speedFraction) * 0.25f
+            skew = d.skew * 0.5f * (1f - speedFraction) + lean * 0.5f
+        } else if (d.threshold > 0f) {
+            // Крупная неподвижная капля слегка оседает под своим весом.
+            val sag = (d.r / d.threshold).coerceIn(0f, 1f)
+            ry *= 1f + 0.22f * sag * sag
+        }
+
+        blob(canvas, cx, cy, rx, ry, angle, skew, amount)
+
+        // Боковые дольки делают контур неправильным.
+        if (detail >= 1 && r >= 1.6f) {
+            val lobeFactor = 1f - 0.6f * speedFraction
+            val a1 = d.lobeAngle + d.driftPhase * 0.15f
+            val s1 = d.lobeScale * r
+            blob(
+                canvas,
+                cx + cos(a1) * d.lobeDist * r * lobeFactor,
+                cy + sin(a1) * d.lobeDist * r * lobeFactor,
+                s1 * sqrt(1f / aspect),
+                s1 * sqrt(aspect),
+                d.lobeAngle,
+                -skew,
+                amount * 0.8f
+            )
+
+            if (detail >= 2) {
+                val a2 = d.lobe2Angle - d.driftPhase * 0.1f
+                val s2 = d.lobe2Scale * r
+                blob(
+                    canvas,
+                    cx + cos(a2) * d.lobeDist * 0.9f * r * lobeFactor,
+                    cy + sin(a2) * d.lobeDist * 0.9f * r * lobeFactor,
+                    s2,
+                    s2 * 1.15f,
+                    d.lobe2Angle,
+                    skew,
+                    amount * 0.7f
+                )
+            }
+        }
+
+        // Каплевидный хвост у стекающей капли: у остановившейся он короткий.
+        if (slider && detail >= 1 && r >= 1.2f) {
+            val tails = if (detail >= 2) 2 else 1
+            val reach = 0.25f + 0.75f * speedFraction
+            for (k in 1..tails) {
+                val tr = r * (0.62f - 0.2f * k) * (0.6f + 0.4f * speedFraction)
+                blob(
+                    canvas,
+                    cx + sin(d.phase - k * 0.6f) * r * 0.06f,
+                    cy - ry * (0.7f + 0.55f * k) * reach,
+                    tr * 0.8f,
+                    tr * 1.3f,
+                    0f,
+                    0f,
+                    amount * (0.85f - 0.2f * k)
+                )
+            }
+        }
+    }
+
+    private fun blob(
         canvas: Canvas,
         x: Float,
         y: Float,
-        r: Float,
-        stretch: Float,
-        amount: Float,
-        phase: Float
+        rx: Float,
+        ry: Float,
+        angleRad: Float,
+        skew: Float,
+        amount: Float
     ) {
-        if (r < 0.3f || amount <= 0f) return
-
-        val segments = 32
-        val strength = asymmetry
-        val points = ArrayList<Pair<Float, Float>>(segments)
-        for (i in 0 until segments) {
-            val angle = (i.toFloat() / segments) * 6.2831855f
-            val wave = 1f +
-                kotlin.math.sin(angle * 3f + phase) * (0.008f + strength * 0.075f) +
-                kotlin.math.sin(angle * 5f - phase * 1.31f) * (0.004f + strength * 0.045f) +
-                kotlin.math.cos(angle * 2f + phase * 0.73f) * (0.003f + strength * 0.032f)
-            val px = kotlin.math.cos(angle) * wave
-            val py = kotlin.math.sin(angle) * wave * stretch
-            points += px to py
-        }
-
-        dropPath.reset()
-        for (i in 0 until segments) {
-            val a = points[i]
-            val b = points[(i + 1) % segments]
-            val midX = (a.first + b.first) * 0.5f
-            val midY = (a.second + b.second) * 0.5f
-            if (i == 0) dropPath.moveTo(midX, midY)
-            dropPath.quadTo(a.first, a.second, midX, midY)
-        }
-        dropPath.close()
-
+        if (rx < 0.25f || ry < 0.25f || amount <= 0.01f) return
         canvas.save()
         canvas.translate(x, y)
-        canvas.scale(r, r)
+        canvas.rotate(angleRad * 57.29578f)
+        canvas.skew(skew, 0f)
+        canvas.scale(rx, ry)
         bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
-        canvas.drawPath(dropPath, bumpPaint)
+        canvas.drawCircle(0f, 0f, 1f, bumpPaint)
         canvas.restore()
     }
 }

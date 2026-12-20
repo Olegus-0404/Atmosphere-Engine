@@ -655,7 +655,7 @@ class GlRenderer(
 
         val canvas = heightCanvas ?: return
         val bitmap = heightBitmap ?: return
-        sim.paint(canvas, scale)
+        sim.paint(canvas, scale, quality)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heightTex)
