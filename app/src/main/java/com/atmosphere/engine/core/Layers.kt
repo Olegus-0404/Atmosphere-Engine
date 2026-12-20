@@ -15,6 +15,10 @@ interface Layer {
 
     fun onSizeChanged(width: Int, height: Int) {}
 
+    fun onResume() {}
+
+    fun onPause() {}
+
     fun update(deltaMs: Long, config: EngineConfig) {}
 
     fun draw(canvas: Canvas, config: EngineConfig)
@@ -30,6 +34,7 @@ class LayerStack(initialSource: Layer) {
     private var width = 0
     private var height = 0
     private val weather = mutableListOf<Layer>()
+    private var resumed = false
 
     var source: Layer = initialSource
         private set
@@ -39,18 +44,38 @@ class LayerStack(initialSource: Layer) {
 
     fun setSource(layer: Layer) {
         if (layer === source) return
+        source.onPause()
         source.release()
         source = layer
         if (width > 0 && height > 0) layer.onSizeChanged(width, height)
+        if (resumed) layer.onResume()
     }
 
     fun addWeather(layer: Layer) {
         weather.add(layer)
         if (width > 0 && height > 0) layer.onSizeChanged(width, height)
+        if (resumed) layer.onResume()
     }
 
     fun removeWeather(layer: Layer) {
-        if (weather.remove(layer)) layer.release()
+        if (weather.remove(layer)) {
+            if (resumed) layer.onPause()
+            layer.release()
+        }
+    }
+
+    fun onResume() {
+        if (resumed) return
+        resumed = true
+        source.onResume()
+        weather.forEach { it.onResume() }
+    }
+
+    fun onPause() {
+        if (!resumed) return
+        resumed = false
+        source.onPause()
+        weather.forEach { it.onPause() }
     }
 
     fun onSizeChanged(newWidth: Int, newHeight: Int) {
@@ -71,6 +96,7 @@ class LayerStack(initialSource: Layer) {
     }
 
     fun release() {
+        onPause()
         source.release()
         weather.forEach { it.release() }
         weather.clear()

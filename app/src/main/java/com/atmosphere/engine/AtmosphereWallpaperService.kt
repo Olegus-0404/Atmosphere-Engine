@@ -358,6 +358,7 @@ class AtmosphereWallpaperService : WallpaperService() {
             if (running || !canRender()) return
 
             running = true
+            stack.onResume()
             lastFrameMs = 0L
             handler.removeCallbacks(frame)
             handler.post(frame)
@@ -366,6 +367,7 @@ class AtmosphereWallpaperService : WallpaperService() {
         private fun stopRendering() {
             running = false
             handler.removeCallbacks(frame)
+            stack.onPause()
         }
 
         private fun drawFrame() {
