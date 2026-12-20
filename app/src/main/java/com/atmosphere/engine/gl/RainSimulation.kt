@@ -3,6 +3,7 @@ package com.atmosphere.engine.gl
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -34,6 +35,7 @@ class RainSimulation(private val density: Float) {
         var running = true
         var phaseTimer = 0f
         var trailTimer = 0f
+        var shapePhase = 0f
     }
 
     private val random = Random(System.nanoTime())
@@ -111,6 +113,7 @@ class RainSimulation(private val density: Float) {
                 d.running = true
                 d.phaseTimer = 0.3f + random.nextFloat() * 0.8f
                 d.phase = random.nextFloat() * 6.283f
+                d.shapePhase = random.nextFloat() * 6.2831855f
                 sliders += d
             }
             i--
@@ -171,6 +174,7 @@ class RainSimulation(private val density: Float) {
                     d.r * (0.16f + random.nextFloat() * 0.2f)
                 )
                 t.alpha = 0.55f + random.nextFloat() * 0.35f
+                t.shapePhase = d.shapePhase + (random.nextFloat() - 0.5f) * 0.7f
                 trails += t
             }
 
@@ -215,6 +219,7 @@ class RainSimulation(private val density: Float) {
                 d.vy = (28f + 7f * (r / density)) * density * 0.4f
                 d.phaseTimer = 0.5f + random.nextFloat() * 1.5f
                 d.phase = random.nextFloat() * 6.283f
+                d.shapePhase = random.nextFloat() * 6.2831855f
                 sliders += d
             }
         }
@@ -234,6 +239,7 @@ class RainSimulation(private val density: Float) {
         )
         d.threshold = thresholdDp * unit
         d.growth = 0.25f + random.nextFloat() * 0.6f
+        d.shapePhase = random.nextFloat() * 6.2831855f
         return d
     }
 
@@ -273,13 +279,13 @@ class RainSimulation(private val density: Float) {
         val inv = 1f / scale
 
         for (s in statics) {
-            bump(canvas, s.x * inv, s.y * inv, s.r * inv, 1f, amplitude(s.r))
+            bump(canvas, s.x * inv, s.y * inv, s.r * inv, 0.92f, amplitude(s.r), s.shapePhase)
         }
         for (t in trails) {
-            bump(canvas, t.x * inv, t.y * inv, t.r * inv, 1f, amplitude(t.r) * t.alpha)
+            bump(canvas, t.x * inv, t.y * inv, t.r * inv, 1.12f, amplitude(t.r) * t.alpha, t.shapePhase)
         }
         for (d in sliders) {
-            bump(canvas, d.x * inv, d.y * inv, d.r * inv, 1.3f, amplitude(d.r))
+            bump(canvas, d.x * inv, d.y * inv, d.r * inv, 1.42f, amplitude(d.r), d.shapePhase)
         }
     }
 
@@ -287,20 +293,45 @@ class RainSimulation(private val density: Float) {
         return (0.35f + radiusPx / (9f * density)).coerceAtMost(1f)
     }
 
+    private val dropPath = Path()
+
+    /**
+     * Строит асимметричный контур капли для карты высот.
+     * GLSL-композитор продолжает получать ту же ALPHA_8 карту,
+     * но градиент высоты теперь повторяет вытянутую форму капли,
+     * а не идеальную окружность.
+     */
     private fun bump(
         canvas: Canvas,
         x: Float,
         y: Float,
         r: Float,
         stretch: Float,
-        amount: Float
+        amount: Float,
+        phase: Float
     ) {
         if (r < 0.3f || amount <= 0f) return
+
+        val lean = kotlin.math.sin(phase) * 0.13f
+        val shoulder = 0.72f + kotlin.math.sin(phase * 1.7f) * 0.07f
+        val tipX = kotlin.math.sin(phase * 0.73f) * 0.12f
+
+        dropPath.reset()
+        dropPath.moveTo(tipX, -1f)
+        dropPath.cubicTo(-0.22f + lean, -0.96f, -shoulder, -0.58f, -0.88f, -0.12f)
+        dropPath.cubicTo(-1.02f, 0.48f, -0.48f, 0.96f, tipX * 0.35f, 1f)
+        dropPath.cubicTo(0.52f + lean, 0.94f, 1.00f, 0.40f, 0.87f - lean * 0.25f, -0.12f)
+        dropPath.cubicTo(shoulder + lean, -0.60f, 0.24f + lean, -0.96f, tipX, -1f)
+        dropPath.close()
+
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(r, r * stretch)
         bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
+        canvas.save()
+        canvas.clipPath(dropPath)
         canvas.drawCircle(0f, 0f, 1f, bumpPaint)
+        canvas.restore()
         canvas.restore()
     }
 }
