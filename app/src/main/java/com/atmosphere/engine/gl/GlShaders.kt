@@ -45,6 +45,7 @@ uniform float uStrength;
 uniform float uLayers;
 uniform float uBlur;
 uniform float uHaze;
+uniform float uDetailMode;
 varying vec2 vUv;
 
 vec3 sampleBg(vec2 uv) {
@@ -107,13 +108,14 @@ void main() {
             heightAt(hv + vec2(-uTexel.x * 1.5, uTexel.y * 2.5)),
             heightAt(hv + vec2(uTexel.x * 1.5, uTexel.y * 2.5))
         );
-        shadow = clamp(shadow * 0.28, 0.0, 0.2) * (1.0 - body);
+        shadow = clamp(shadow * mix(0.28, 0.82, uDetailMode),
+            0.0, mix(0.2, 0.58, uDetailMode)) * (1.0 - body);
         float slope = clamp(length(grad) * 1.6, 0.0, 1.0);
         edge = slope * body;
 
         vec2 light = normalize(vec2(-0.5, 0.8));
         vec2 n = normalize(-grad + vec2(0.0001, 0.0001));
-        spec = pow(max(dot(n, light), 0.0), 18.0) * edge;
+        spec = pow(max(dot(n, light), 0.0), mix(18.0, 34.0, uDetailMode)) * edge;
         vec2 g = normalize(grad + vec2(0.0001, 0.0001));
         glow = pow(max(dot(g, light), 0.0), 8.0) * body * (1.0 - edge);
 
@@ -142,7 +144,7 @@ void main() {
         col *= 1.0 - 0.14 * uIntensity * glassTint * dry;
         col = mix(col, col * vec3(0.9, 0.95, 1.05), glassTint * 0.5);
         col *= 1.0 - 0.12 * edge * glassTint;
-        col *= 1.0 - shadow * 0.65;
+        col *= 1.0 - shadow * mix(0.65, 1.35, uDetailMode);
         // Мутность капли: внутри капли картинка размывается и светлеет.
         // При uHaze = 0 капля остаётся полностью прозрачной.
         if (uHaze > 0.001 && body > 0.001) {
@@ -158,7 +160,7 @@ void main() {
         }
         float highlight = mix(0.55, 1.0, uTransparency);
         col += vec3(glow) * 0.18 * highlight;
-        col += vec3(spec) * 0.9 * highlight;
+        col += vec3(spec) * mix(0.9, 1.25, uDetailMode) * highlight;
         col += vec3(0.75, 0.82, 0.95) * air * 0.3 * uIntensity * highlight;
     }
 

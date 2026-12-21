@@ -672,7 +672,7 @@ class GlRenderer(
 
         val canvas = heightCanvas ?: return
         val bitmap = heightBitmap ?: return
-        sim.paint(canvas, scale, rainQuality, rain.style)
+        sim.paint(canvas, scale, rainQuality, rain.style, rain.renderMode)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heightTex)
@@ -817,6 +817,10 @@ class GlRenderer(
                 program.uniform("uTransparency"), rain.transparency
             )
             GLES20.glUniform1f(program.uniform("uHaze"), rain.haze)
+            GLES20.glUniform1f(
+                program.uniform("uDetailMode"),
+                if (rain.renderMode == com.atmosphere.engine.core.RainRenderMode.DETAILED) 1f else 0f
+            )
             GLES20.glUniform1f(
                 program.uniform("uStrength"),
                 (0.35f + rain.intensity * 0.75f) * rain.refraction

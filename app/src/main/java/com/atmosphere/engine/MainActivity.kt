@@ -80,6 +80,7 @@ import com.atmosphere.engine.core.LocaleHelper
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.RainQuality
+import com.atmosphere.engine.core.RainRenderMode
 import com.atmosphere.engine.core.RainSpawnMode
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
@@ -614,6 +615,26 @@ fun AtmosphereApp() {
                                         store.saveRain(rain)
                                     },
                                     label = { Text(stringResource(R.string.rain_quality_maximum)) }
+                                )
+                            }
+
+                            Text("Режим отрисовки", style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = rain.renderMode == RainRenderMode.SIMPLE,
+                                    onClick = {
+                                        rain = rain.copy(renderMode = RainRenderMode.SIMPLE)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text("Упрощённый") }
+                                )
+                                FilterChip(
+                                    selected = rain.renderMode == RainRenderMode.DETAILED,
+                                    onClick = {
+                                        rain = rain.copy(renderMode = RainRenderMode.DETAILED)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text("Детализированный") }
                                 )
                             }
 

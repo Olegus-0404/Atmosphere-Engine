@@ -62,6 +62,14 @@ class SettingsStore(context: Context) {
                 prefs.getInt(KEY_RAIN_QUALITY, RainQuality.HIGH.ordinal)
             ),
             style = RainStyle.MODERN,
+            renderMode = try {
+                RainRenderMode.valueOf(
+                    prefs.getString(KEY_RAIN_RENDER_MODE, RainRenderMode.DETAILED.name)
+                        ?: RainRenderMode.DETAILED.name
+                )
+            } catch (_: IllegalArgumentException) {
+                RainRenderMode.DETAILED
+            },
             intensity = prefs.getFloat(KEY_RAIN_INTENSITY, 0.6f).coerceIn(0f, 1f),
             speed = prefs.getFloat(KEY_RAIN_SPEED, 1.0f).coerceIn(0.2f, 3f),
             dropSize = prefs.getFloat(KEY_RAIN_SIZE, 1.0f).coerceIn(0.5f, 2f),
@@ -93,6 +101,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_RAIN_ENABLED, rain.enabled)
             .putInt(KEY_RAIN_QUALITY, rain.quality.ordinal)
             .putString(KEY_RAIN_STYLE, RainStyle.MODERN.name)
+            .putString(KEY_RAIN_RENDER_MODE, rain.renderMode.name)
             .putFloat(KEY_RAIN_INTENSITY, rain.intensity)
             .putFloat(KEY_RAIN_SPEED, rain.speed)
             .putFloat(KEY_RAIN_SIZE, rain.dropSize)
@@ -166,6 +175,7 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_ENABLED = "rain_enabled"
         const val KEY_RAIN_QUALITY = "rain_quality"
         const val KEY_RAIN_STYLE = "rain_style"
+        const val KEY_RAIN_RENDER_MODE = "rain_render_mode"
         const val KEY_RAIN_INTENSITY = "rain_intensity"
         const val KEY_RAIN_SPEED = "rain_speed"
         const val KEY_RAIN_SIZE = "rain_size"

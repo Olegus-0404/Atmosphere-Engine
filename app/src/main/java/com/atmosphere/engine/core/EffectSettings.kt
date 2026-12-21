@@ -20,6 +20,8 @@ enum class RainQuality {
 
 enum class RainStyle { CLASSIC, MODERN }
 
+enum class RainRenderMode { SIMPLE, DETAILED }
+
 enum class RainSpawnMode { AUTO, FALLING, BOTH }
 
 
@@ -28,6 +30,7 @@ data class RainConfig(
     val enabled: Boolean = false,
     val quality: RainQuality = RainQuality.HIGH,
     val style: RainStyle = RainStyle.MODERN,
+    val renderMode: RainRenderMode = RainRenderMode.DETAILED,
     val intensity: Float = 0.6f,
     val speed: Float = 1.0f,
     val dropSize: Float = 1.0f,
