@@ -61,10 +61,23 @@ class RainSimulation(private val density: Float) {
         var deformPhase = 0f
     }
 
+    private class WetTrail(
+        var x: Float,
+        var y: Float,
+        var width: Float,
+        var length: Float,
+        var angle: Float,
+        var skew: Float
+    ) {
+        var age = 0f
+        var alpha = 0.78f
+    }
+
     private val random = Random(System.nanoTime())
     private val statics = ArrayList<Drop>()
     private val sliders = ArrayList<Drop>()
     private val trails = ArrayList<Drop>()
+    private val wetTrails = ArrayList<WetTrail>()
     private val fading = ArrayList<Drop>()
 
     private var width = 0
@@ -96,6 +109,7 @@ class RainSimulation(private val density: Float) {
         statics.clear()
         sliders.clear()
         trails.clear()
+        wetTrails.clear()
         fading.clear()
         filled = false
         spawnAccumulator = 0f
@@ -106,12 +120,14 @@ class RainSimulation(private val density: Float) {
     // ------------------------------------------------------------------
 
     private fun randomizeShape(d: Drop) {
-        var a = 0.74f + random.nextFloat() * 0.56f
-        // Никогда не идеальный круг: пропорции всегда заметно отличаются от 1.
-        if (abs(a - 1f) < 0.14f) a = if (a < 1f) 0.84f else 1.16f
+        var a = 0.66f + random.nextFloat() * 0.72f
+        // Не допускаем почти круглых капель.
+        if (abs(a - 1f) < 0.22f) {
+            a = if (a < 1f) 0.70f else 1.30f
+        }
         d.aspect = a
         d.angle = random.nextFloat() * 3.1416f
-        d.skew = (random.nextFloat() - 0.5f) * 0.6f
+        d.skew = (random.nextFloat() - 0.5f) * 0.95f
         d.drift = (random.nextFloat() - 0.5f) * 0.3f
         d.driftPhase = random.nextFloat() * 6.283f
         d.lobeAngle = random.nextFloat() * 6.283f
@@ -242,22 +258,23 @@ class RainSimulation(private val density: Float) {
                 j--
             }
 
-            // Оставляет цепочку мелких капель неправильной формы.
+            // Непрерывная влажная дорожка за движущейся каплей.
             d.trailTimer -= dt
             if (d.trailTimer <= 0f &&
                 d.vy > 10f * density &&
-                trails.size < maxTrails
+                wetTrails.size < maxTrails
             ) {
-                d.trailTimer = 0.03f + random.nextFloat() * 0.05f
-                val t = Drop(
-                    d.x + (random.nextFloat() - 0.5f) * d.r * 0.8f,
-                    d.y - d.r * (0.9f + random.nextFloat() * 0.8f),
-                    d.r * (0.16f + random.nextFloat() * 0.2f)
+                d.trailTimer = 0.025f + random.nextFloat() * 0.025f
+                val lean = sin(d.phase) * 0.10f
+
+                wetTrails += WetTrail(
+                    x = d.x + (random.nextFloat() - 0.5f) * d.r * 0.12f,
+                    y = d.y - d.r * (0.65f + random.nextFloat() * 0.2f),
+                    width = max(d.r * (0.10f + random.nextFloat() * 0.045f), density * 0.35f),
+                    length = d.r * (0.75f + random.nextFloat() * 0.35f),
+                    angle = lean,
+                    skew = d.skew * 0.35f
                 )
-                randomizeShape(t)
-                t.alpha = 0.55f + random.nextFloat() * 0.35f
-                t.fadeIn = 0.15f
-                trails += t
             }
 
             if (d.y - d.r * 3f > height + 12f * density) sliders.removeAt(i)
@@ -267,7 +284,34 @@ class RainSimulation(private val density: Float) {
         // 3. Слияние скользящих капель.
         mergeSliders(maxRadius)
 
-        // 4. Следы растворяются.
+        // 4. Влажные дорожки постепенно распадаются на отдельные капли.
+        i = wetTrails.size - 1
+        while (i >= 0) {
+            val w = wetTrails[i]
+            w.age += dt
+
+            if (w.age >= 1f) {
+                val count = 2 + random.nextInt(3)
+                repeat(count) { index ->
+                    if (trails.size < maxTrails * 2) {
+                        val offset = (index.toFloat() / (count - 1).coerceAtLeast(1)) - 0.5f
+                        val bead = Drop(
+                            w.x + (random.nextFloat() - 0.5f) * w.width * 2.4f,
+                            w.y + offset * w.length * 1.4f,
+                            max(density * 0.55f, w.width * (1.0f + random.nextFloat()))
+                        )
+                        randomizeShape(bead)
+                        bead.alpha = 0.65f + random.nextFloat() * 0.25f
+                        bead.fadeIn = 0.05f
+                        trails += bead
+                    }
+                }
+                wetTrails.removeAt(i)
+            }
+            i--
+        }
+
+        // Старые маленькие капли постепенно растворяются.
         i = trails.size - 1
         while (i >= 0) {
             val t = trails[i]
@@ -393,8 +437,32 @@ class RainSimulation(private val density: Float) {
 
         for (s in statics) drawDrop(canvas, s, inv, detail, false)
         for (f in fading) drawDrop(canvas, f, inv, detail, false)
+        for (w in wetTrails) drawWetTrail(canvas, w, inv)
         for (t in trails) drawDrop(canvas, t, inv, 0, false)
         for (d in sliders) drawDrop(canvas, d, inv, detail, true)
+    }
+
+    private fun drawWetTrail(canvas: Canvas, w: WetTrail, inv: Float) {
+        val fade = (1f - w.age).coerceIn(0f, 1f) * w.alpha
+        if (fade <= 0.01f) return
+
+        val x = w.x * inv
+        val y = w.y * inv
+        val rx = w.width * inv
+        val ry = w.length * inv
+
+        // Центральная влажная дорожка и неровные края.
+        blob(canvas, x, y, rx, ry, w.angle, w.skew, fade * 0.62f)
+        blob(
+            canvas, x - rx * 0.48f, y - ry * 0.28f,
+            rx * 0.58f, ry * 0.30f,
+            w.angle - 0.08f, w.skew * 0.7f, fade * 0.32f
+        )
+        blob(
+            canvas, x + rx * 0.42f, y + ry * 0.31f,
+            rx * 0.52f, ry * 0.26f,
+            w.angle + 0.07f, -w.skew * 0.7f, fade * 0.30f
+        )
     }
 
     private fun amplitude(radiusPx: Float): Float {
@@ -458,8 +526,8 @@ class RainSimulation(private val density: Float) {
         blob(canvas, cx, cy, rx, ry, angle, skew, amount)
 
         // Боковые дольки делают контур неправильным.
-        if (detail >= 1 && r >= 1.6f) {
-            val lobeFactor = 1f - 0.6f * speedFraction
+        if (r >= 0.8f) {
+            val lobeFactor = 1f - 0.35f * speedFraction
             val a1 = d.lobeAngle + d.driftPhase * 0.15f
             val s1 = d.lobeScale * r
             blob(
