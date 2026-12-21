@@ -37,7 +37,8 @@ data class RainConfig(
     /** Неровность формы капель: 0..1. */
     val irregularity: Float = 0.7f,
     /** Мутность капель: 0 - прозрачные и чистые, 1 - матовые. */
-    val haze: Float = 0.0f
+    val haze: Float = 0.0f,
+    val extendedPhysics: Boolean = false
 )
 
 /** Положение и масштаб материала, а также звук видео. */

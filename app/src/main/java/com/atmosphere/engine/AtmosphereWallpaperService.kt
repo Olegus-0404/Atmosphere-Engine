@@ -11,6 +11,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import android.widget.Toast
@@ -57,6 +61,38 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         private val powerManager =
             getSystemService(Context.POWER_SERVICE) as PowerManager
+        private val sensorManager =
+            getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        private var sensorActive = false
+        private var gx = 0f
+        private var gy = 1f
+        private var shakeValue = 0f
+        private var lastShake = 0L
+        private var fx = 0f
+        private var fy = 0f
+        private var fz = 0f
+        private val sensorListener = object : SensorEventListener {
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            override fun onSensorChanged(event: SensorEvent) {
+                if (!sensorActive || event.values.size < 3) return
+                val x = event.values[0]
+                val y = event.values[1]
+                val z = event.values[2]
+                fx += (x-fx)*0.12f
+                fy += (y-fy)*0.12f
+                fz += (z-fz)*0.12f
+                gx = (fx/9.81f).coerceIn(-1f, 1f)
+                gy = (fy/9.81f).coerceIn(-1f, 1f)
+                val dx=x-fx; val dy=y-fy; val dz=z-fz
+                val power=kotlin.math.sqrt(dx*dx+dy*dy+dz*dz)
+                val now=SystemClock.uptimeMillis()
+                shakeValue = if (power > 2.8f && now-lastShake > 180L) {
+                    lastShake=now; 1f
+                } else 0f
+                gl?.setPhysics(gx, gy, shakeValue)
+            }
+        }
 
         private val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -172,6 +208,7 @@ class AtmosphereWallpaperService : WallpaperService() {
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            updatePhysicsSensors(true)
             stopRendering()
             gl?.setActive(false)
             gl?.destroySurfaceBlocking()
@@ -180,6 +217,7 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             released = true
+            updatePhysicsSensors(true)
             stopRendering()
 
             settingsListener?.let { store.unregisterListener(it) }
@@ -319,6 +357,23 @@ class AtmosphereWallpaperService : WallpaperService() {
             }
         }
 
+        private fun updatePhysicsSensors(forceOff: Boolean = false) {
+            val rain = store.loadRain()
+            val shouldRun = !forceOff && !released && !useCanvas &&
+                rain.enabled && rain.extendedPhysics && canRender()
+            if (shouldRun && !sensorActive && accelerometer != null) {
+                fx=0f; fy=0f; fz=0f
+                sensorActive = sensorManager.registerListener(
+                    sensorListener, accelerometer, SensorManager.SENSOR_DELAY_GAME
+                )
+            } else if (!shouldRun && sensorActive) {
+                sensorManager.unregisterListener(sensorListener)
+                sensorActive = false
+                gx=0f; gy=1f; shakeValue=0f
+                gl?.setPhysics(0f, 1f, 0f)
+            }
+        }
+
         private fun canRender(): Boolean {
             return visible &&
                 screenOn &&
@@ -330,6 +385,7 @@ class AtmosphereWallpaperService : WallpaperService() {
             if (released) return
 
             val allowed = canRender()
+            updatePhysicsSensors()
             val renderer = gl
             if (renderer != null) {
                 renderer.setActive(allowed)

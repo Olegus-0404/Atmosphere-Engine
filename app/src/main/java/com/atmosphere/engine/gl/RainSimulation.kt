@@ -34,6 +34,7 @@ import kotlin.random.Random
 class RainSimulation(private val density: Float) {
 
     private class Drop(var x: Float, var y: Float, var r: Float) {
+        var vx = 0f
         var vy = 0f
         var alpha = 1f
         var age = 0f
@@ -168,10 +169,18 @@ class RainSimulation(private val density: Float) {
     // Симуляция
     // ------------------------------------------------------------------
 
-    fun update(dtIn: Float, rain: RainConfig, quality: RainQuality) {
+    fun update(
+        dtIn: Float, rain: RainConfig, quality: RainQuality,
+        gravityX: Float = 0f, gravityY: Float = 1f, shake: Float = 0f
+    ) {
         if (width <= 0 || height <= 0) return
 
         shapeIrregularity = rain.irregularity.coerceIn(0f, 1f)
+        var gx = gravityX.coerceIn(-1f, 1f)
+        var gy = gravityY.coerceIn(-1f, 1f)
+        val gl = sqrt(gx * gx + gy * gy)
+        if (gl < 0.12f) { gx = 0f; gy = 1f }
+        else { gx /= gl; gy /= gl }
         val unit = density * rain.dropSize
         val qualityFactor = when (quality) {
             RainQuality.LOW -> 0.45f
@@ -237,16 +246,23 @@ class RainSimulation(private val density: Float) {
                 }
             }
 
+            if (shake > 0.2f) {
+                d.vx += (random.nextFloat() - 0.5f) * terminal * shake * 1.8f
+                d.vy += (random.nextFloat() - 0.5f) * terminal * shake * 1.2f
+                d.deform = max(d.deform, 0.18f)
+            }
             if (d.running) {
-                d.vy += (terminal - d.vy) * min(1f, dt * 2.2f)
+                d.vx += (terminal * gx - d.vx) * min(1f, dt * 2.2f)
+                d.vy += (terminal * gy - d.vy) * min(1f, dt * 2.2f)
             } else {
+                d.vx *= max(0f, 1f - dt * 9f)
                 d.vy *= max(0f, 1f - dt * 9f)
             }
+            d.x += d.vx * dt + sin(d.phase) * abs(d.vy) * dt * 0.05f
             d.y += d.vy * dt
             d.phase += dt * 5.5f
-            d.x += sin(d.phase) * d.vy * dt * 0.05f
 
-            val movementFraction = (d.vy / terminal).coerceIn(0f, 1f)
+            val movementFraction = (sqrt(d.vx*d.vx + d.vy*d.vy) / terminal).coerceIn(0f, 1f)
             d.trailDrain = max(
                 0.78f,
                 d.trailDrain - dt * 0.028f * movementFraction
@@ -273,7 +289,7 @@ class RainSimulation(private val density: Float) {
             // Непрерывная влажная дорожка за движущейся каплей.
             d.trailTimer -= dt
             if (d.trailTimer <= 0f &&
-                d.vy > 10f * density &&
+                sqrt(d.vx*d.vx + d.vy*d.vy) > 10f * density &&
                 wetTrails.size < maxTrails
             ) {
                 d.trailTimer = 0.025f + random.nextFloat() * 0.025f
@@ -281,15 +297,16 @@ class RainSimulation(private val density: Float) {
 
                 wetTrails += WetTrail(
                     x = d.x + (random.nextFloat() - 0.5f) * d.r * 0.12f,
-                    y = d.y - d.r * (0.65f + random.nextFloat() * 0.2f),
+                    y = d.y - (d.vy / terminal) * d.r * (0.65f + random.nextFloat() * 0.2f),
                     width = max(d.r * (0.10f + random.nextFloat() * 0.045f), density * 0.35f),
                     length = d.r * (0.75f + random.nextFloat() * 0.35f),
-                    angle = lean,
+                    angle = kotlin.math.atan2(-d.vx, d.vy) + lean,
                     skew = d.skew * 0.35f
                 )
             }
 
-            if (d.y - d.r * 3f > height + 12f * density) sliders.removeAt(i)
+            if (d.x < -d.r*4f || d.x > width+d.r*4f ||
+                d.y < -d.r*4f || d.y > height+d.r*4f) sliders.removeAt(i)
             i--
         }
 
@@ -369,7 +386,9 @@ class RainSimulation(private val density: Float) {
                 randomizeShape(d)
                 d.age = 10f
                 d.running = true
-                d.vy = (28f + 7f * (r / density)) * density * 0.4f
+                val initialSpeed = (28f + 7f * (r / density)) * density * 0.4f
+                d.vx = initialSpeed * gx
+                d.vy = initialSpeed * gy
                 d.phaseTimer = 0.5f + random.nextFloat() * 1.5f
                 d.phase = random.nextFloat() * 6.283f
                 sliders += d
@@ -415,6 +434,7 @@ class RainSimulation(private val density: Float) {
                     a.x = (a.x * areaA + b.x * areaB) / total
                     a.y = (a.y * areaA + b.y * areaB) / total
                     a.r = min(maxRadius, sqrt(total))
+                    a.vx = (a.vx + b.vx) * 0.5f
                     a.vy = max(a.vy, b.vy)
                     a.running = true
                     // Слияние: капля заметно вздрагивает и перенимает
@@ -628,18 +648,19 @@ class RainSimulation(private val density: Float) {
             angleRad * 1.7f + skew * 2.3f
 
         val path = Path()
-        val segments = 48
-        val irregularity = 0.25f + shapeIrregularity * 1.35f
+        val segments = 64
+        // Усиленный рельеф: ползунок заметно меняет силу неровностей.
+        val irregularity = 0.45f + shapeIrregularity * 1.85f
 
         for (i in 0 until segments) {
             val a = (i.toFloat() / segments) * 6.2831853f
 
             val wave =
                 1f + irregularity * (
-                    0.13f * sin(a * 3f + phase) +
-                    0.075f * sin(a * 5f - phase * 1.7f) +
-                    0.045f * cos(a * 2f + phase * 0.7f) +
-                    0.025f * sin(a * 7f + phase * 2.1f)
+                    0.19f * sin(a * 3f + phase) +
+                    0.11f * sin(a * 5f - phase * 1.7f) +
+                    0.07f * cos(a * 2f + phase * 0.7f) +
+                    0.045f * sin(a * 7f + phase * 2.1f)
                 )
 
             val px = cos(a) * wave

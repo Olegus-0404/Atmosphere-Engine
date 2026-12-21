@@ -689,6 +689,14 @@ fun AtmosphereApp() {
                                 store.saveRain(rain)
                             }
 
+                            SwitchRow(
+                                "Расширенная физика: наклон и встряхивание",
+                                rain.extendedPhysics
+                            ) {
+                                rain = rain.copy(extendedPhysics = it)
+                                store.saveRain(rain)
+                            }
+
                             Text(stringResource(R.string.rain_note))
 
                             Button(

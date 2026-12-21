@@ -72,7 +72,8 @@ class SettingsStore(context: Context) {
             ).coerceIn(0f, 1f),
             refraction = prefs.getFloat(KEY_RAIN_REFRACTION, 0.85f).coerceIn(0f, 1f),
             irregularity = prefs.getFloat(KEY_RAIN_IRREGULARITY, 0.7f).coerceIn(0f, 1f),
-            haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f)
+            haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f),
+            extendedPhysics = prefs.getBoolean(KEY_RAIN_PHYSICS, false)
         )
     }
 
@@ -90,6 +91,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_RAIN_REFRACTION, rain.refraction)
             .putFloat(KEY_RAIN_IRREGULARITY, rain.irregularity)
             .putFloat(KEY_RAIN_HAZE, rain.haze)
+            .putBoolean(KEY_RAIN_PHYSICS, rain.extendedPhysics)
             .apply()
     }
 
@@ -158,6 +160,7 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_REFRACTION = "rain_refraction"
         const val KEY_RAIN_IRREGULARITY = "rain_irregularity"
         const val KEY_RAIN_HAZE = "rain_haze"
+        const val KEY_RAIN_PHYSICS = "rain_extended_physics"
         const val KEY_MEDIA_SOUND = "media_sound"
         const val KEY_MEDIA_ZOOM = "media_zoom"
         const val KEY_MEDIA_X = "media_x"

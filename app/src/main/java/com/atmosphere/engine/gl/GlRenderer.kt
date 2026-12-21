@@ -108,6 +108,9 @@ class GlRenderer(
     private var engineConfig = EngineConfig()
     private var rain = RainConfig()
     private var media = MediaConfig()
+    private var physicsX = 0f
+    private var physicsY = 1f
+    private var physicsShake = 0f
     private val governor = QualityGovernor(context)
 
     private var simulation: RainSimulation? = null
@@ -176,6 +179,15 @@ class GlRenderer(
             media = newMedia
             val sound = newMedia.soundOn
             mainHandler.post { player?.setSound(sound) }
+            scheduleDraw()
+        }
+    }
+
+    fun setPhysics(x: Float, y: Float, shake: Float) {
+        handler.post {
+            physicsX = x.coerceIn(-1f, 1f)
+            physicsY = y.coerceIn(-1f, 1f)
+            physicsShake = shake.coerceIn(0f, 1f)
             scheduleDraw()
         }
     }
@@ -645,7 +657,8 @@ class GlRenderer(
         }
 
         val rainQuality = rain.quality.cappedBy(quality)
-        sim.update(dtSeconds, rain, rainQuality)
+        sim.update(dtSeconds, rain, rainQuality, physicsX, physicsY, physicsShake)
+        physicsShake = 0f
 
         val scale = when (rainQuality) {
             com.atmosphere.engine.core.RainQuality.LOW -> 4
