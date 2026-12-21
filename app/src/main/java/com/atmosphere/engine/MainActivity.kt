@@ -611,12 +611,30 @@ fun AtmosphereApp() {
                                 store.saveRain(rain)
                             }
                             SettingSlider(
-                                stringResource(R.string.rain_opacity),
-                                rain.opacity,
+                                stringResource(R.string.rain_irregularity),
+                                rain.irregularity,
                                 0f..1f,
                                 { "${(it * 100).toInt()}%" }
                             ) {
-                                rain = rain.copy(opacity = it)
+                                rain = rain.copy(irregularity = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_transparency),
+                                rain.transparency,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(transparency = it)
+                                store.saveRain(rain)
+                            }
+                            SettingSlider(
+                                stringResource(R.string.rain_refraction),
+                                rain.refraction,
+                                0f..1f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(refraction = it)
                                 store.saveRain(rain)
                             }
                             SettingSlider(

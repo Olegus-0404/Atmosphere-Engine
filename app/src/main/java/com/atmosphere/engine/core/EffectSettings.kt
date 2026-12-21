@@ -7,7 +7,12 @@ data class RainConfig(
     val speed: Float = 1.0f,
     val dropSize: Float = 1.0f,
     val dropAmount: Float = 0.6f,
-    val opacity: Float = 0.85f,
+    /** Прозрачность стекла: 1 - фон хорошо виден сквозь каплю. */
+    val transparency: Float = 0.85f,
+    /** Независимая сила преломления изображения. */
+    val refraction: Float = 0.85f,
+    /** Неровность формы капель: 0..1. */
+    val irregularity: Float = 0.7f,
     /** Мутность капель: 0 - прозрачные и чистые, 1 - матовые. */
     val haze: Float = 0.0f
 )

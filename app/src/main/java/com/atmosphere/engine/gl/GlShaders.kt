@@ -40,7 +40,7 @@ uniform float uTime;
 uniform float uRain;
 uniform float uIntensity;
 uniform float uDropSize;
-uniform float uOpacity;
+uniform float uTransparency;
 uniform float uStrength;
 uniform float uLayers;
 uniform float uBlur;
@@ -97,7 +97,7 @@ void main() {
         vec2 grad = vec2(hx, -hy);
 
         // Преломление: капля работает как линза и тянет картинку к центру.
-        vec2 refr = clamp(grad * 0.06 * uStrength, vec2(-0.05), vec2(0.05));
+        vec2 refr = clamp(grad * 0.075 * uStrength, vec2(-0.075), vec2(0.075));
         uvd = vUv + refr * uScaleF;
 
         body = smoothstep(0.02, 0.35, h);
@@ -123,7 +123,7 @@ void main() {
     if (uRain > 0.5) {
         float dry = 1.0 - body;
         if (uBlur > 0.5) {
-            float fog = dry * uIntensity * 0.006 * uOpacity;
+            float fog = dry * uIntensity * 0.006 * (1.0 - uTransparency * 0.65);
             vec3 acc = col;
             acc += sampleBg(uvd + vec2(fog, 0.0));
             acc += sampleBg(uvd - vec2(fog, 0.0));
@@ -131,9 +131,10 @@ void main() {
             acc += sampleBg(uvd - vec2(0.0, fog));
             col = acc / 5.0;
         }
-        col *= 1.0 - 0.14 * uIntensity * uOpacity * dry;
-        col = mix(col, col * vec3(0.9, 0.95, 1.05), uOpacity * 0.5);
-        col *= 1.0 - 0.12 * edge * uOpacity;
+        float glassTint = 1.0 - uTransparency;
+        col *= 1.0 - 0.14 * uIntensity * glassTint * dry;
+        col = mix(col, col * vec3(0.9, 0.95, 1.05), glassTint * 0.5);
+        col *= 1.0 - 0.12 * edge * glassTint;
         // Мутность капли: внутри капли картинка размывается и светлеет.
         // При uHaze = 0 капля остаётся полностью прозрачной.
         if (uHaze > 0.001 && body > 0.001) {
@@ -145,11 +146,12 @@ void main() {
             hz += sampleBg(uvd + vec2(-bl, -bl));
             hz /= 5.0;
             hz = mix(hz, hz * 0.8 + vec3(0.12), uHaze * 0.6);
-            col = mix(col, hz, body * uHaze);
+            col = mix(col, hz, body * uHaze * (1.0 - uTransparency * 0.65));
         }
-        col += vec3(glow) * 0.18 * uOpacity;
-        col += vec3(spec) * 0.9 * uOpacity;
-        col += vec3(0.75, 0.82, 0.95) * air * 0.3 * uIntensity * uOpacity;
+        float highlight = mix(0.55, 1.0, uTransparency);
+        col += vec3(glow) * 0.18 * highlight;
+        col += vec3(spec) * 0.9 * highlight;
+        col += vec3(0.75, 0.82, 0.95) * air * 0.3 * uIntensity * highlight;
     }
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);

@@ -86,6 +86,7 @@ class RainSimulation(private val density: Float) {
     private var height = 0
     private var filled = false
     private var spawnAccumulator = 0f
+    private var shapeIrregularity = 0.7f
 
     private val bumpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         // Профиль полусферы: высота = sqrt(1 - r^2). У центра плоско,
@@ -122,14 +123,14 @@ class RainSimulation(private val density: Float) {
     // ------------------------------------------------------------------
 
     private fun randomizeShape(d: Drop) {
-        var a = 0.66f + random.nextFloat() * 0.72f
-        // Не допускаем почти круглых капель.
-        if (abs(a - 1f) < 0.22f) {
-            a = if (a < 1f) 0.70f else 1.30f
+        val irregular = 0.25f + shapeIrregularity * 1.35f
+        var a = 1f + (random.nextFloat() - 0.5f) * 0.72f * irregular
+        if (abs(a - 1f) < 0.10f * irregular) {
+            a += if (a < 1f) -0.13f * irregular else 0.13f * irregular
         }
-        d.aspect = a
+        d.aspect = a.coerceIn(0.55f, 1.55f)
         d.angle = random.nextFloat() * 3.1416f
-        d.skew = (random.nextFloat() - 0.5f) * 0.95f
+        d.skew = (random.nextFloat() - 0.5f) * 0.95f * irregular
         d.drift = (random.nextFloat() - 0.5f) * 0.3f
         d.driftPhase = random.nextFloat() * 6.283f
         d.lobeAngle = random.nextFloat() * 6.283f
@@ -169,6 +170,7 @@ class RainSimulation(private val density: Float) {
     fun update(dtIn: Float, rain: RainConfig, quality: Quality) {
         if (width <= 0 || height <= 0) return
 
+        shapeIrregularity = rain.irregularity.coerceIn(0f, 1f)
         val unit = density * rain.dropSize
         val qualityFactor = when (quality) {
             Quality.LOW -> 0.5f
@@ -614,16 +616,18 @@ class RainSimulation(private val density: Float) {
 
         val path = Path()
         val segments = 48
+        val irregularity = 0.25f + shapeIrregularity * 1.35f
 
         for (i in 0 until segments) {
             val a = (i.toFloat() / segments) * 6.2831853f
 
             val wave =
-                1f +
-                0.13f * sin(a * 3f + phase) +
-                0.075f * sin(a * 5f - phase * 1.7f) +
-                0.045f * cos(a * 2f + phase * 0.7f) +
-                0.025f * sin(a * 7f + phase * 2.1f)
+                1f + irregularity * (
+                    0.13f * sin(a * 3f + phase) +
+                    0.075f * sin(a * 5f - phase * 1.7f) +
+                    0.045f * cos(a * 2f + phase * 0.7f) +
+                    0.025f * sin(a * 7f + phase * 2.1f)
+                )
 
             val px = cos(a) * wave
             val py = sin(a) * wave

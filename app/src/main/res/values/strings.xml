@@ -135,6 +135,9 @@
     <string name="rain_size">Размер капель</string>
     <string name="rain_amount">Количество капель</string>
     <string name="rain_opacity">Прозрачность капель</string>
+    <string name="rain_transparency">Прозрачность стекла</string>
+    <string name="rain_refraction">Сила преломления</string>
+    <string name="rain_irregularity">Неровность формы капель</string>
     <string name="rain_haze">Мутность капель</string>
     <string name="rain_note">Дождь рисуется поверх фото и видео: капли на стекле, дорожки воды и падающие струи. Качество подстраивается под нагрузку и задаётся во вкладке «Графика». Открой предпросмотр, чтобы увидеть эффект на живых обоях.</string>
 </resources>

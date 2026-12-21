@@ -62,7 +62,12 @@ class SettingsStore(context: Context) {
             speed = prefs.getFloat(KEY_RAIN_SPEED, 1.0f).coerceIn(0.2f, 3f),
             dropSize = prefs.getFloat(KEY_RAIN_SIZE, 1.0f).coerceIn(0.5f, 2f),
             dropAmount = prefs.getFloat(KEY_RAIN_AMOUNT, 0.6f).coerceIn(0f, 1f),
-            opacity = prefs.getFloat(KEY_RAIN_OPACITY, 0.85f).coerceIn(0f, 1f),
+            transparency = prefs.getFloat(
+                KEY_RAIN_TRANSPARENCY,
+                prefs.getFloat(KEY_RAIN_OPACITY, 0.85f)
+            ).coerceIn(0f, 1f),
+            refraction = prefs.getFloat(KEY_RAIN_REFRACTION, 0.85f).coerceIn(0f, 1f),
+            irregularity = prefs.getFloat(KEY_RAIN_IRREGULARITY, 0.7f).coerceIn(0f, 1f),
             haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f)
         )
     }
@@ -74,7 +79,10 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_RAIN_SPEED, rain.speed)
             .putFloat(KEY_RAIN_SIZE, rain.dropSize)
             .putFloat(KEY_RAIN_AMOUNT, rain.dropAmount)
-            .putFloat(KEY_RAIN_OPACITY, rain.opacity)
+            .putFloat(KEY_RAIN_OPACITY, rain.transparency)
+            .putFloat(KEY_RAIN_TRANSPARENCY, rain.transparency)
+            .putFloat(KEY_RAIN_REFRACTION, rain.refraction)
+            .putFloat(KEY_RAIN_IRREGULARITY, rain.irregularity)
             .putFloat(KEY_RAIN_HAZE, rain.haze)
             .apply()
     }
@@ -138,6 +146,9 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_SIZE = "rain_size"
         const val KEY_RAIN_AMOUNT = "rain_amount"
         const val KEY_RAIN_OPACITY = "rain_opacity"
+        const val KEY_RAIN_TRANSPARENCY = "rain_transparency"
+        const val KEY_RAIN_REFRACTION = "rain_refraction"
+        const val KEY_RAIN_IRREGULARITY = "rain_irregularity"
         const val KEY_RAIN_HAZE = "rain_haze"
         const val KEY_MEDIA_SOUND = "media_sound"
         const val KEY_MEDIA_ZOOM = "media_zoom"

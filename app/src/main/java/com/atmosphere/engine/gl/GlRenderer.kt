@@ -796,11 +796,13 @@ class GlRenderer(
             GLES20.glUniform1f(program.uniform("uTime"), timeSeconds)
             GLES20.glUniform1f(program.uniform("uIntensity"), rain.intensity)
             GLES20.glUniform1f(program.uniform("uDropSize"), rain.dropSize)
-            GLES20.glUniform1f(program.uniform("uOpacity"), rain.opacity)
+            GLES20.glUniform1f(
+                program.uniform("uTransparency"), rain.transparency
+            )
             GLES20.glUniform1f(program.uniform("uHaze"), rain.haze)
             GLES20.glUniform1f(
                 program.uniform("uStrength"),
-                (0.5f + rain.intensity) * rain.opacity
+                (0.35f + rain.intensity * 0.75f) * rain.refraction
             )
             GLES20.glUniform1f(
                 program.uniform("uLayers"),
