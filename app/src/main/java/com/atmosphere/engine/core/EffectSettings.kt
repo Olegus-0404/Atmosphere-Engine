@@ -43,6 +43,8 @@ data class RainConfig(
     val irregularity: Float = 0.7f,
     /** Мутность капель: 0 - прозрачные и чистые, 1 - матовые. */
     val haze: Float = 0.0f,
+    /** Сила мягкой тени капель: 0..2. */
+    val shadowStrength: Float = 1.0f,
     val extendedPhysics: Boolean = false,
     val spawnMode: RainSpawnMode = RainSpawnMode.BOTH,
     val invertPhysicsX: Boolean = false,

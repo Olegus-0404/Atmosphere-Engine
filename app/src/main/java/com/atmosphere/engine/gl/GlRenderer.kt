@@ -818,6 +818,9 @@ class GlRenderer(
             )
             GLES20.glUniform1f(program.uniform("uHaze"), rain.haze)
             GLES20.glUniform1f(
+                program.uniform("uShadowStrength"), rain.shadowStrength
+            )
+            GLES20.glUniform1f(
                 program.uniform("uDetailMode"),
                 if (rain.renderMode == com.atmosphere.engine.core.RainRenderMode.DETAILED) 1f else 0f
             )

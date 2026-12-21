@@ -710,6 +710,15 @@ fun AtmosphereApp() {
                                 rain = rain.copy(haze = it)
                                 store.saveRain(rain)
                             }
+                            SettingSlider(
+                                "Сила тени",
+                                rain.shadowStrength,
+                                0f..2f,
+                                { "${(it * 100).toInt()}%" }
+                            ) {
+                                rain = rain.copy(shadowStrength = it)
+                                store.saveRain(rain)
+                            }
 
                             Text("Режим появления капель", style = MaterialTheme.typography.titleSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

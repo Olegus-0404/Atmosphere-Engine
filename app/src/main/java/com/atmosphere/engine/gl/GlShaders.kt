@@ -45,6 +45,7 @@ uniform float uStrength;
 uniform float uLayers;
 uniform float uBlur;
 uniform float uHaze;
+uniform float uShadowStrength;
 uniform float uDetailMode;
 varying vec2 vUv;
 
@@ -144,7 +145,9 @@ void main() {
         col *= 1.0 - 0.14 * uIntensity * glassTint * dry;
         col = mix(col, col * vec3(0.9, 0.95, 1.05), glassTint * 0.5);
         col *= 1.0 - 0.12 * edge * glassTint;
-        col *= 1.0 - shadow * mix(0.65, 1.35, uDetailMode);
+        col *= 1.0 - min(
+            0.85, shadow * mix(0.65, 1.35, uDetailMode) * uShadowStrength
+        );
         // Мутность капли: внутри капли картинка размывается и светлеет.
         // При uHaze = 0 капля остаётся полностью прозрачной.
         if (uHaze > 0.001 && body > 0.001) {

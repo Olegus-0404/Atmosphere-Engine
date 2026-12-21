@@ -585,7 +585,8 @@ class RainSimulation(private val density: Float) {
         } else {
             blob(
                 canvas, cx, cy, rx, ry, angle, skew, amount,
-                if (detailed) 0.035f else if (slider) 0.28f else 1f
+                if (detailed) (0.10f + shapeIrregularity * 0.55f)
+                else if (slider) 0.28f else 1f
             )
         }
 

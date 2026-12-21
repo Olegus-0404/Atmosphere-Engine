@@ -81,6 +81,7 @@ class SettingsStore(context: Context) {
             refraction = prefs.getFloat(KEY_RAIN_REFRACTION, 0.85f).coerceIn(0f, 1f),
             irregularity = prefs.getFloat(KEY_RAIN_IRREGULARITY, 0.7f).coerceIn(0f, 1f),
             haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f),
+            shadowStrength = prefs.getFloat(KEY_RAIN_SHADOW, 1f).coerceIn(0f, 2f),
             extendedPhysics = prefs.getBoolean(KEY_RAIN_PHYSICS, false),
             spawnMode = try {
                 RainSpawnMode.valueOf(
@@ -111,6 +112,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_RAIN_REFRACTION, rain.refraction)
             .putFloat(KEY_RAIN_IRREGULARITY, rain.irregularity)
             .putFloat(KEY_RAIN_HAZE, rain.haze)
+            .putFloat(KEY_RAIN_SHADOW, rain.shadowStrength)
             .putBoolean(KEY_RAIN_PHYSICS, rain.extendedPhysics)
             .putString(KEY_RAIN_SPAWN_MODE, rain.spawnMode.name)
             .putBoolean(KEY_RAIN_INVERT_X, rain.invertPhysicsX)
@@ -185,6 +187,7 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_REFRACTION = "rain_refraction"
         const val KEY_RAIN_IRREGULARITY = "rain_irregularity"
         const val KEY_RAIN_HAZE = "rain_haze"
+        const val KEY_RAIN_SHADOW = "rain_shadow_strength"
         const val KEY_RAIN_PHYSICS = "rain_extended_physics"
         const val KEY_RAIN_SPAWN_MODE = "rain_spawn_mode"
         const val KEY_RAIN_INVERT_X = "rain_invert_x"
