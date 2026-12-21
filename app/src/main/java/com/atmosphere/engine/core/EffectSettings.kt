@@ -1,8 +1,31 @@
 package com.atmosphere.engine.core
 
+enum class RainQuality {
+    LOW, MEDIUM, HIGH, MAXIMUM;
+
+    fun cappedBy(global: Quality): RainQuality {
+        val cap = when (global) {
+            Quality.LOW -> LOW
+            Quality.MEDIUM -> MEDIUM
+            Quality.HIGH -> MAXIMUM
+        }
+        return if (ordinal <= cap.ordinal) this else cap
+    }
+
+    companion object {
+        fun fromOrdinal(value: Int): RainQuality =
+            entries.getOrElse(value) { HIGH }
+    }
+}
+
+enum class RainStyle { CLASSIC, MODERN }
+
+
 /** Настройки эффекта дождя. Все значения реально участвуют в отрисовке. */
 data class RainConfig(
     val enabled: Boolean = false,
+    val quality: RainQuality = RainQuality.HIGH,
+    val style: RainStyle = RainStyle.MODERN,
     val intensity: Float = 0.6f,
     val speed: Float = 1.0f,
     val dropSize: Float = 1.0f,

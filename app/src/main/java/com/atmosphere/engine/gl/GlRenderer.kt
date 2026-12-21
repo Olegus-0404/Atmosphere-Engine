@@ -644,18 +644,20 @@ class GlRenderer(
             simHeight = height
         }
 
-        sim.update(dtSeconds, rain, quality)
+        val rainQuality = rain.quality.cappedBy(quality)
+        sim.update(dtSeconds, rain, rainQuality)
 
-        val scale = when (quality) {
-            Quality.LOW -> 4
-            Quality.MEDIUM -> 3
-            Quality.HIGH -> 2
+        val scale = when (rainQuality) {
+            com.atmosphere.engine.core.RainQuality.LOW -> 4
+            com.atmosphere.engine.core.RainQuality.MEDIUM -> 3
+            com.atmosphere.engine.core.RainQuality.HIGH -> 2
+            com.atmosphere.engine.core.RainQuality.MAXIMUM -> 1
         }
         if (!ensureHeightmap(scale)) return
 
         val canvas = heightCanvas ?: return
         val bitmap = heightBitmap ?: return
-        sim.paint(canvas, scale, quality)
+        sim.paint(canvas, scale, rainQuality, rain.style)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, heightTex)

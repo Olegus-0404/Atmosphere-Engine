@@ -140,4 +140,11 @@
     <string name="rain_irregularity">Неровность формы капель</string>
     <string name="rain_haze">Мутность капель</string>
     <string name="rain_note">Дождь рисуется поверх фото и видео: капли на стекле, дорожки воды и падающие струи. Качество подстраивается под нагрузку и задаётся во вкладке «Графика». Открой предпросмотр, чтобы увидеть эффект на живых обоях.</string>
+
+    <string name="rain_quality_label">Качество дождя</string>
+    <string name="rain_quality_maximum">Максимальное</string>
+    <string name="rain_style_label">Стиль капель</string>
+    <string name="rain_style_classic">Классический</string>
+    <string name="rain_style_modern">Современный</string>
+
 </resources>

@@ -140,4 +140,11 @@
     <string name="rain_irregularity">Drop shape irregularity</string>
     <string name="rain_haze">Drop haziness</string>
     <string name="rain_note">Rain is drawn over the photo and video: drops on glass, water trails and falling streaks. Quality adapts to the load and is set in the Graphics tab. Open the preview to see the effect on the live wallpaper.</string>
+
+    <string name="rain_quality_label">Rain quality</string>
+    <string name="rain_quality_maximum">Maximum</string>
+    <string name="rain_style_label">Drop style</string>
+    <string name="rain_style_classic">Classic</string>
+    <string name="rain_style_modern">Modern</string>
+
 </resources>

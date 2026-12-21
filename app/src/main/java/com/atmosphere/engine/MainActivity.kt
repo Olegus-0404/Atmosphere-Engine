@@ -79,6 +79,8 @@ import com.atmosphere.engine.core.ImageLoader
 import com.atmosphere.engine.core.LocaleHelper
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
+import com.atmosphere.engine.core.RainQuality
+import com.atmosphere.engine.core.RainStyle
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 import com.atmosphere.engine.core.VideoProbe
@@ -572,6 +574,70 @@ fun AtmosphereApp() {
                             ) {
                                 rain = rain.copy(enabled = it)
                                 store.saveRain(rain)
+                            }
+
+                            Text(
+                                stringResource(R.string.rain_quality_label),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = rain.quality == RainQuality.LOW,
+                                    onClick = {
+                                        rain = rain.copy(quality = RainQuality.LOW)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.quality_low)) }
+                                )
+                                FilterChip(
+                                    selected = rain.quality == RainQuality.MEDIUM,
+                                    onClick = {
+                                        rain = rain.copy(quality = RainQuality.MEDIUM)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.quality_medium)) }
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = rain.quality == RainQuality.HIGH,
+                                    onClick = {
+                                        rain = rain.copy(quality = RainQuality.HIGH)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.quality_high)) }
+                                )
+                                FilterChip(
+                                    selected = rain.quality == RainQuality.MAXIMUM,
+                                    onClick = {
+                                        rain = rain.copy(quality = RainQuality.MAXIMUM)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.rain_quality_maximum)) }
+                                )
+                            }
+
+                            Text(
+                                stringResource(R.string.rain_style_label),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = rain.style == RainStyle.CLASSIC,
+                                    onClick = {
+                                        rain = rain.copy(style = RainStyle.CLASSIC)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.rain_style_classic)) }
+                                )
+                                FilterChip(
+                                    selected = rain.style == RainStyle.MODERN,
+                                    onClick = {
+                                        rain = rain.copy(style = RainStyle.MODERN)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text(stringResource(R.string.rain_style_modern)) }
+                                )
                             }
 
                             SettingSlider(

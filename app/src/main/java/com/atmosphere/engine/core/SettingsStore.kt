@@ -58,6 +58,17 @@ class SettingsStore(context: Context) {
     fun loadRain(): RainConfig {
         return RainConfig(
             enabled = prefs.getBoolean(KEY_RAIN_ENABLED, false),
+            quality = RainQuality.fromOrdinal(
+                prefs.getInt(KEY_RAIN_QUALITY, RainQuality.HIGH.ordinal)
+            ),
+            style = try {
+                RainStyle.valueOf(
+                    prefs.getString(KEY_RAIN_STYLE, RainStyle.MODERN.name)
+                        ?: RainStyle.MODERN.name
+                )
+            } catch (_: IllegalArgumentException) {
+                RainStyle.MODERN
+            },
             intensity = prefs.getFloat(KEY_RAIN_INTENSITY, 0.6f).coerceIn(0f, 1f),
             speed = prefs.getFloat(KEY_RAIN_SPEED, 1.0f).coerceIn(0.2f, 3f),
             dropSize = prefs.getFloat(KEY_RAIN_SIZE, 1.0f).coerceIn(0.5f, 2f),
@@ -75,6 +86,8 @@ class SettingsStore(context: Context) {
     fun saveRain(rain: RainConfig) {
         prefs.edit()
             .putBoolean(KEY_RAIN_ENABLED, rain.enabled)
+            .putInt(KEY_RAIN_QUALITY, rain.quality.ordinal)
+            .putString(KEY_RAIN_STYLE, rain.style.name)
             .putFloat(KEY_RAIN_INTENSITY, rain.intensity)
             .putFloat(KEY_RAIN_SPEED, rain.speed)
             .putFloat(KEY_RAIN_SIZE, rain.dropSize)
@@ -141,6 +154,8 @@ class SettingsStore(context: Context) {
         const val KEY_SOURCE_FILE = "source_file"
         const val KEY_LANGUAGE = "language"
         const val KEY_RAIN_ENABLED = "rain_enabled"
+        const val KEY_RAIN_QUALITY = "rain_quality"
+        const val KEY_RAIN_STYLE = "rain_style"
         const val KEY_RAIN_INTENSITY = "rain_intensity"
         const val KEY_RAIN_SPEED = "rain_speed"
         const val KEY_RAIN_SIZE = "rain_size"

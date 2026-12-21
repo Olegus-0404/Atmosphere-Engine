@@ -7,7 +7,8 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import com.atmosphere.engine.core.Quality
+import com.atmosphere.engine.core.RainQuality
+import com.atmosphere.engine.core.RainStyle
 import com.atmosphere.engine.core.RainConfig
 import kotlin.math.abs
 import kotlin.math.cos
@@ -167,15 +168,16 @@ class RainSimulation(private val density: Float) {
     // Симуляция
     // ------------------------------------------------------------------
 
-    fun update(dtIn: Float, rain: RainConfig, quality: Quality) {
+    fun update(dtIn: Float, rain: RainConfig, quality: RainQuality) {
         if (width <= 0 || height <= 0) return
 
         shapeIrregularity = rain.irregularity.coerceIn(0f, 1f)
         val unit = density * rain.dropSize
         val qualityFactor = when (quality) {
-            Quality.LOW -> 0.5f
-            Quality.MEDIUM -> 0.8f
-            Quality.HIGH -> 1f
+            RainQuality.LOW -> 0.45f
+            RainQuality.MEDIUM -> 0.65f
+            RainQuality.HIGH -> 0.85f
+            RainQuality.MAXIMUM -> 1f
         }
         val areaDp = (width / density) * (height / density)
         val targetStatics =
@@ -436,20 +438,21 @@ class RainSimulation(private val density: Float) {
     // ------------------------------------------------------------------
 
     /** Рисует карту высот в ALPHA_8 битмапу. scale: пикселей экрана на пиксель карты. */
-    fun paint(canvas: Canvas, scale: Int, quality: Quality) {
+    fun paint(canvas: Canvas, scale: Int, quality: RainQuality, style: RainStyle) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val inv = 1f / scale
         val detail = when (quality) {
-            Quality.LOW -> 0
-            Quality.MEDIUM -> 1
-            Quality.HIGH -> 2
+            RainQuality.LOW -> 0
+            RainQuality.MEDIUM -> 1
+            RainQuality.HIGH -> 2
+            RainQuality.MAXIMUM -> 3
         }
 
-        for (s in statics) drawDrop(canvas, s, inv, detail, false)
-        for (f in fading) drawDrop(canvas, f, inv, detail, false)
+        for (s in statics) drawDrop(canvas, s, inv, detail, false, style)
+        for (f in fading) drawDrop(canvas, f, inv, detail, false, style)
         for (w in wetTrails) drawWetTrail(canvas, w, inv)
-        for (t in trails) drawDrop(canvas, t, inv, 0, false)
-        for (d in sliders) drawDrop(canvas, d, inv, detail, true)
+        for (t in trails) drawDrop(canvas, t, inv, 0, false, style)
+        for (d in sliders) drawDrop(canvas, d, inv, detail, true, style)
     }
 
     private fun drawWetTrail(canvas: Canvas, w: WetTrail, inv: Float) {
@@ -489,7 +492,8 @@ class RainSimulation(private val density: Float) {
         d: Drop,
         inv: Float,
         detail: Int,
-        slider: Boolean
+        slider: Boolean,
+        style: RainStyle
     ) {
         val fade = ramp(d) * d.alpha
         if (fade <= 0.01f) return
@@ -537,10 +541,19 @@ class RainSimulation(private val density: Float) {
         rx *= drainScale
         ry *= drainScale
 
-        blob(canvas, cx, cy, rx, ry, angle, skew, amount)
+        if (style == RainStyle.CLASSIC) {
+            canvas.save()
+            canvas.translate(cx, cy)
+            canvas.rotate(angle * 57.29578f)
+            bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
+            canvas.drawOval(-rx, -ry, rx, ry, bumpPaint)
+            canvas.restore()
+        } else {
+            blob(canvas, cx, cy, rx, ry, angle, skew, amount)
+        }
 
-        // Боковые дольки делают контур неправильным.
-        if (r >= 0.8f) {
+        // Боковые дольки используются только в современном стиле.
+        if (style == RainStyle.MODERN && r >= 0.8f) {
             val lobeFactor = 1f - 0.35f * speedFraction
             val a1 = d.lobeAngle + d.driftPhase * 0.15f
             val s1 = d.lobeScale * r
@@ -573,7 +586,7 @@ class RainSimulation(private val density: Float) {
 
         // Каплевидный хвост у стекающей капли: у остановившейся он короткий.
         if (slider && detail >= 1 && r >= 1.2f) {
-            val tails = if (detail >= 2) 2 else 1
+            val tails = when { detail >= 3 -> 3; detail >= 2 -> 2; else -> 1 }
             val reach = 0.25f + 0.75f * speedFraction
             for (k in 1..tails) {
                 val tr = r * (0.62f - 0.2f * k) * (0.6f + 0.4f * speedFraction)
