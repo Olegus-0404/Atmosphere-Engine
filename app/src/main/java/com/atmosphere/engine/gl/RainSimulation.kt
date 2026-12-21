@@ -9,6 +9,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import com.atmosphere.engine.core.RainQuality
 import com.atmosphere.engine.core.RainStyle
+import com.atmosphere.engine.core.RainSpawnMode
 import com.atmosphere.engine.core.RainConfig
 import kotlin.math.abs
 import kotlin.math.cos
@@ -171,7 +172,8 @@ class RainSimulation(private val density: Float) {
 
     fun update(
         dtIn: Float, rain: RainConfig, quality: RainQuality,
-        gravityX: Float = 0f, gravityY: Float = 1f, shake: Float = 0f
+        gravityX: Float = 0f, gravityY: Float = 1f,
+        shake: Float = 0f, gravityZ: Float = 0f
     ) {
         if (width <= 0 || height <= 0) return
 
@@ -190,7 +192,8 @@ class RainSimulation(private val density: Float) {
         }
         val areaDp = (width / density) * (height / density)
         val targetStatics =
-            (areaDp / 2200f * (0.15f + rain.dropAmount * 1.6f) * qualityFactor)
+            if (rain.spawnMode == RainSpawnMode.FALLING) 0
+            else (areaDp / 2200f * (0.15f + rain.dropAmount * 1.6f) * qualityFactor)
                 .toInt().coerceIn(20, 520)
         val maxSliders = (8 + 40 * rain.dropAmount * qualityFactor).toInt()
         val maxTrails = (120 + 240 * qualityFactor).toInt()
@@ -249,6 +252,7 @@ class RainSimulation(private val density: Float) {
             if (shake > 0.2f) {
                 d.vx += (random.nextFloat() - 0.5f) * terminal * shake * 1.8f
                 d.vy += (random.nextFloat() - 0.5f) * terminal * shake * 1.2f
+                d.vy += terminal * gravityZ.coerceIn(-1f, 1f) * shake * 0.35f
                 d.deform = max(d.deform, 0.18f)
             }
             if (d.running) {
@@ -376,23 +380,27 @@ class RainSimulation(private val density: Float) {
         }
 
         // 7. Свежие капли, стекающие сверху.
-        spawnAccumulator += dt * (0.15f + 1.2f * rain.intensity) *
-            (0.3f + rain.dropAmount)
-        while (spawnAccumulator >= 1f) {
-            spawnAccumulator -= 1f
-            if (sliders.size < maxSliders) {
-                val r = (3f + random.nextFloat() * 4f) * unit
-                val d = Drop(random.nextFloat() * width, -r * 2f, r)
-                randomizeShape(d)
-                d.age = 10f
-                d.running = true
-                val initialSpeed = (28f + 7f * (r / density)) * density * 0.4f
-                d.vx = initialSpeed * gx
-                d.vy = initialSpeed * gy
-                d.phaseTimer = 0.5f + random.nextFloat() * 1.5f
-                d.phase = random.nextFloat() * 6.283f
-                sliders += d
+        if (rain.spawnMode != RainSpawnMode.AUTO) {
+            spawnAccumulator += dt * (0.15f + 1.2f * rain.intensity) *
+                (0.3f + rain.dropAmount)
+            while (spawnAccumulator >= 1f) {
+                spawnAccumulator -= 1f
+                if (sliders.size < maxSliders) {
+                    val r = (3f + random.nextFloat() * 4f) * unit
+                    val d = Drop(random.nextFloat() * width, -r * 2f, r)
+                    randomizeShape(d)
+                    d.age = 10f
+                    d.running = true
+                    val initialSpeed = (28f + 7f * (r / density)) * density * 0.4f
+                    d.vx = initialSpeed * gx
+                    d.vy = initialSpeed * gy
+                    d.phaseTimer = 0.5f + random.nextFloat() * 1.5f
+                    d.phase = random.nextFloat() * 6.283f
+                    sliders += d
+                }
             }
+        } else {
+            spawnAccumulator = 0f
         }
     }
 
@@ -527,12 +535,13 @@ class RainSimulation(private val density: Float) {
 
         // Площадь сохраняется, пропорции слегка «дышат».
         val breathe = 1f + 0.05f * sin(d.driftPhase * 1.7f)
-        val aspect = (d.aspect * breathe).coerceIn(0.6f, 1.6f)
+        var aspect = (d.aspect * breathe).coerceIn(0.6f, 1.6f)
+        if (slider) aspect = 1f + (aspect - 1f) * 0.28f
         var rx = r * sqrt(aspect)
         var ry = r / sqrt(aspect)
 
         // Кратковременная деформация при срыве и слиянии.
-        val squash = d.deform * sin(d.deformPhase)
+        val squash = d.deform * sin(d.deformPhase) * if (slider) 0.2f else 1f
         rx *= 1f - 0.5f * squash
         ry *= 1f + squash
 
@@ -542,15 +551,16 @@ class RainSimulation(private val density: Float) {
 
         if (slider) {
             val terminal = (28f + 7f * (d.r / density)) * density
-            speedFraction = (d.vy / terminal).coerceIn(0f, 1f)
+            speedFraction = (sqrt(d.vx * d.vx + d.vy * d.vy) / terminal)
+                .coerceIn(0f, 1f)
 
-            // Стекающая капля вытянута вдоль движения и слегка качается.
-            val stretch = 1.1f + 0.4f * speedFraction
+            // Стекущая капля остаётся почти круглой.
+            val stretch = 1f + 0.07f * speedFraction
             ry *= stretch
             rx /= sqrt(stretch)
-            val lean = sin(d.phase) * 0.12f * speedFraction
-            angle = lean + d.angle * (1f - speedFraction) * 0.25f
-            skew = d.skew * 0.5f * (1f - speedFraction) + lean * 0.5f
+            val lean = sin(d.phase) * 0.035f * speedFraction
+            angle = lean + d.angle * (1f - speedFraction) * 0.12f
+            skew = d.skew * 0.14f * (1f - speedFraction) + lean * 0.12f
         } else if (d.threshold > 0f) {
             // Крупная неподвижная капля слегка оседает под своим весом.
             val sag = (d.r / d.threshold).coerceIn(0f, 1f)
@@ -569,11 +579,11 @@ class RainSimulation(private val density: Float) {
             canvas.drawOval(-rx, -ry, rx, ry, bumpPaint)
             canvas.restore()
         } else {
-            blob(canvas, cx, cy, rx, ry, angle, skew, amount)
+            blob(canvas, cx, cy, rx, ry, angle, skew, amount, if (slider) 0.28f else 1f)
         }
 
         // Боковые дольки используются только в современном стиле.
-        if (style == RainStyle.MODERN && r >= 0.8f) {
+        if (style == RainStyle.MODERN && r >= 0.8f && !slider) {
             val lobeFactor = 1f - 0.35f * speedFraction
             val a1 = d.lobeAngle + d.driftPhase * 0.15f
             val s1 = d.lobeScale * r
@@ -604,24 +614,7 @@ class RainSimulation(private val density: Float) {
             }
         }
 
-        // Каплевидный хвост у стекающей капли: у остановившейся он короткий.
-        if (slider && detail >= 1 && r >= 1.2f) {
-            val tails = when { detail >= 3 -> 3; detail >= 2 -> 2; else -> 1 }
-            val reach = 0.25f + 0.75f * speedFraction
-            for (k in 1..tails) {
-                val tr = r * (0.62f - 0.2f * k) * (0.6f + 0.4f * speedFraction)
-                blob(
-                    canvas,
-                    cx + sin(d.phase - k * 0.6f) * r * 0.06f,
-                    cy - ry * (0.7f + 0.55f * k) * reach,
-                    tr * 0.8f,
-                    tr * 1.3f,
-                    0f,
-                    0f,
-                    amount * (0.85f - 0.2f * k)
-                )
-            }
-        }
+
     }
 
     private fun blob(
@@ -632,7 +625,8 @@ class RainSimulation(private val density: Float) {
         ry: Float,
         angleRad: Float,
         skew: Float,
-        amount: Float
+        amount: Float,
+        irregularityScale: Float = 1f
     ) {
         if (rx < 0.25f || ry < 0.25f || amount <= 0.01f) return
 
@@ -650,7 +644,7 @@ class RainSimulation(private val density: Float) {
         val path = Path()
         val segments = 64
         // Усиленный рельеф: ползунок заметно меняет силу неровностей.
-        val irregularity = 0.45f + shapeIrregularity * 1.85f
+        val irregularity = (0.45f + shapeIrregularity * 1.85f) * irregularityScale
 
         for (i in 0 until segments) {
             val a = (i.toFloat() / segments) * 6.2831853f

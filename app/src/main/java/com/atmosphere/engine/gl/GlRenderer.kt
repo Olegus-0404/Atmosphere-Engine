@@ -110,6 +110,7 @@ class GlRenderer(
     private var media = MediaConfig()
     private var physicsX = 0f
     private var physicsY = 1f
+    private var physicsZ = 0f
     private var physicsShake = 0f
     private val governor = QualityGovernor(context)
 
@@ -183,10 +184,11 @@ class GlRenderer(
         }
     }
 
-    fun setPhysics(x: Float, y: Float, shake: Float) {
+    fun setPhysics(x: Float, y: Float, z: Float, shake: Float) {
         handler.post {
             physicsX = x.coerceIn(-1f, 1f)
             physicsY = y.coerceIn(-1f, 1f)
+            physicsZ = z.coerceIn(-1f, 1f)
             physicsShake = shake.coerceIn(0f, 1f)
             scheduleDraw()
         }
@@ -657,7 +659,7 @@ class GlRenderer(
         }
 
         val rainQuality = rain.quality.cappedBy(quality)
-        sim.update(dtSeconds, rain, rainQuality, physicsX, physicsY, physicsShake)
+        sim.update(dtSeconds, rain, rainQuality, physicsX, physicsY, physicsShake, physicsZ)
         physicsShake = 0f
 
         val scale = when (rainQuality) {

@@ -72,6 +72,9 @@ class AtmosphereWallpaperService : WallpaperService() {
         private var fx = 0f
         private var fy = 0f
         private var fz = 0f
+        private var invertPhysicsX = false
+        private var invertPhysicsY = false
+        private var invertPhysicsZ = false
         private val sensorListener = object : SensorEventListener {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
             override fun onSensorChanged(event: SensorEvent) {
@@ -82,15 +85,19 @@ class AtmosphereWallpaperService : WallpaperService() {
                 fx += (x-fx)*0.12f
                 fy += (y-fy)*0.12f
                 fz += (z-fz)*0.12f
-                gx = (fx/9.81f).coerceIn(-1f, 1f)
-                gy = (fy/9.81f).coerceIn(-1f, 1f)
+                gx = (fx / 9.81f).coerceIn(-1f, 1f) *
+                    if (invertPhysicsX) -1f else 1f
+                gy = (fy / 9.81f).coerceIn(-1f, 1f) *
+                    if (invertPhysicsY) -1f else 1f
+                val gz = (fz / 9.81f).coerceIn(-1f, 1f) *
+                    if (invertPhysicsZ) -1f else 1f
                 val dx=x-fx; val dy=y-fy; val dz=z-fz
                 val power=kotlin.math.sqrt(dx*dx+dy*dy+dz*dz)
                 val now=SystemClock.uptimeMillis()
                 shakeValue = if (power > 2.8f && now-lastShake > 180L) {
                     lastShake=now; 1f
                 } else 0f
-                gl?.setPhysics(gx, gy, shakeValue)
+                gl?.setPhysics(gx, gy, gz, shakeValue)
             }
         }
 
@@ -359,6 +366,9 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         private fun updatePhysicsSensors(forceOff: Boolean = false) {
             val rain = store.loadRain()
+            invertPhysicsX = rain.invertPhysicsX
+            invertPhysicsY = rain.invertPhysicsY
+            invertPhysicsZ = rain.invertPhysicsZ
             val shouldRun = !forceOff && !released && !useCanvas &&
                 rain.enabled && rain.extendedPhysics && canRender()
             if (shouldRun && !sensorActive && accelerometer != null) {
@@ -370,7 +380,7 @@ class AtmosphereWallpaperService : WallpaperService() {
                 sensorManager.unregisterListener(sensorListener)
                 sensorActive = false
                 gx=0f; gy=1f; shakeValue=0f
-                gl?.setPhysics(0f, 1f, 0f)
+                gl?.setPhysics(0f, 1f, 0f, 0f)
             }
         }
 

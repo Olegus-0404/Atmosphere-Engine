@@ -80,6 +80,7 @@ import com.atmosphere.engine.core.LocaleHelper
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.RainQuality
+import com.atmosphere.engine.core.RainSpawnMode
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 import com.atmosphere.engine.core.VideoProbe
@@ -689,11 +690,54 @@ fun AtmosphereApp() {
                                 store.saveRain(rain)
                             }
 
+                            Text("Режим появления капель", style = MaterialTheme.typography.titleSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = rain.spawnMode == RainSpawnMode.AUTO,
+                                    onClick = {
+                                        rain = rain.copy(spawnMode = RainSpawnMode.AUTO)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text("На стекле") }
+                                )
+                                FilterChip(
+                                    selected = rain.spawnMode == RainSpawnMode.FALLING,
+                                    onClick = {
+                                        rain = rain.copy(spawnMode = RainSpawnMode.FALLING)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text("Сверху") }
+                                )
+                                FilterChip(
+                                    selected = rain.spawnMode == RainSpawnMode.BOTH,
+                                    onClick = {
+                                        rain = rain.copy(spawnMode = RainSpawnMode.BOTH)
+                                        store.saveRain(rain)
+                                    },
+                                    label = { Text("Вместе") }
+                                )
+                            }
+
                             SwitchRow(
                                 "Расширенная физика: наклон и встряхивание",
                                 rain.extendedPhysics
                             ) {
                                 rain = rain.copy(extendedPhysics = it)
+                                store.saveRain(rain)
+                            }
+                            SwitchRow("Инверсия оси X", rain.invertPhysicsX) {
+                                rain = rain.copy(invertPhysicsX = it)
+                                store.saveRain(rain)
+                            }
+                            SwitchRow("Инверсия оси Y", rain.invertPhysicsY) {
+                                rain = rain.copy(invertPhysicsY = it)
+                                store.saveRain(rain)
+                            }
+                            SwitchRow(
+                                "Инверсия оси Z (импульс встряхивания)",
+                                rain.invertPhysicsZ
+                            ) {
+                                rain = rain.copy(invertPhysicsZ = it)
                                 store.saveRain(rain)
                             }
 

@@ -20,6 +20,8 @@ enum class RainQuality {
 
 enum class RainStyle { CLASSIC, MODERN }
 
+enum class RainSpawnMode { AUTO, FALLING, BOTH }
+
 
 /** Настройки эффекта дождя. Все значения реально участвуют в отрисовке. */
 data class RainConfig(
@@ -38,7 +40,11 @@ data class RainConfig(
     val irregularity: Float = 0.7f,
     /** Мутность капель: 0 - прозрачные и чистые, 1 - матовые. */
     val haze: Float = 0.0f,
-    val extendedPhysics: Boolean = false
+    val extendedPhysics: Boolean = false,
+    val spawnMode: RainSpawnMode = RainSpawnMode.BOTH,
+    val invertPhysicsX: Boolean = false,
+    val invertPhysicsY: Boolean = false,
+    val invertPhysicsZ: Boolean = false
 )
 
 /** Положение и масштаб материала, а также звук видео. */

@@ -73,7 +73,18 @@ class SettingsStore(context: Context) {
             refraction = prefs.getFloat(KEY_RAIN_REFRACTION, 0.85f).coerceIn(0f, 1f),
             irregularity = prefs.getFloat(KEY_RAIN_IRREGULARITY, 0.7f).coerceIn(0f, 1f),
             haze = prefs.getFloat(KEY_RAIN_HAZE, 0f).coerceIn(0f, 1f),
-            extendedPhysics = prefs.getBoolean(KEY_RAIN_PHYSICS, false)
+            extendedPhysics = prefs.getBoolean(KEY_RAIN_PHYSICS, false),
+            spawnMode = try {
+                RainSpawnMode.valueOf(
+                    prefs.getString(KEY_RAIN_SPAWN_MODE, RainSpawnMode.BOTH.name)
+                        ?: RainSpawnMode.BOTH.name
+                )
+            } catch (_: IllegalArgumentException) {
+                RainSpawnMode.BOTH
+            },
+            invertPhysicsX = prefs.getBoolean(KEY_RAIN_INVERT_X, false),
+            invertPhysicsY = prefs.getBoolean(KEY_RAIN_INVERT_Y, false),
+            invertPhysicsZ = prefs.getBoolean(KEY_RAIN_INVERT_Z, false)
         )
     }
 
@@ -92,6 +103,10 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_RAIN_IRREGULARITY, rain.irregularity)
             .putFloat(KEY_RAIN_HAZE, rain.haze)
             .putBoolean(KEY_RAIN_PHYSICS, rain.extendedPhysics)
+            .putString(KEY_RAIN_SPAWN_MODE, rain.spawnMode.name)
+            .putBoolean(KEY_RAIN_INVERT_X, rain.invertPhysicsX)
+            .putBoolean(KEY_RAIN_INVERT_Y, rain.invertPhysicsY)
+            .putBoolean(KEY_RAIN_INVERT_Z, rain.invertPhysicsZ)
             .apply()
     }
 
@@ -161,6 +176,10 @@ class SettingsStore(context: Context) {
         const val KEY_RAIN_IRREGULARITY = "rain_irregularity"
         const val KEY_RAIN_HAZE = "rain_haze"
         const val KEY_RAIN_PHYSICS = "rain_extended_physics"
+        const val KEY_RAIN_SPAWN_MODE = "rain_spawn_mode"
+        const val KEY_RAIN_INVERT_X = "rain_invert_x"
+        const val KEY_RAIN_INVERT_Y = "rain_invert_y"
+        const val KEY_RAIN_INVERT_Z = "rain_invert_z"
         const val KEY_MEDIA_SOUND = "media_sound"
         const val KEY_MEDIA_ZOOM = "media_zoom"
         const val KEY_MEDIA_X = "media_x"

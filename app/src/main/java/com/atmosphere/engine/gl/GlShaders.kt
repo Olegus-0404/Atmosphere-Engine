@@ -84,6 +84,7 @@ void main() {
     vec2 fc = gl_FragCoord.xy;
     vec2 uvd = vUv;
     float body = 0.0;
+    float shadow = 0.0;
     float edge = 0.0;
     float spec = 0.0;
     float glow = 0.0;
@@ -101,6 +102,12 @@ void main() {
         uvd = vUv + refr * uScaleF;
 
         body = smoothstep(0.02, 0.35, h);
+        // Мягкая тень немного смещена вниз от капли.
+        shadow = max(
+            heightAt(hv + vec2(-uTexel.x * 1.5, uTexel.y * 2.5)),
+            heightAt(hv + vec2(uTexel.x * 1.5, uTexel.y * 2.5))
+        );
+        shadow = clamp(shadow * 0.28, 0.0, 0.2) * (1.0 - body);
         float slope = clamp(length(grad) * 1.6, 0.0, 1.0);
         edge = slope * body;
 
@@ -135,6 +142,7 @@ void main() {
         col *= 1.0 - 0.14 * uIntensity * glassTint * dry;
         col = mix(col, col * vec3(0.9, 0.95, 1.05), glassTint * 0.5);
         col *= 1.0 - 0.12 * edge * glassTint;
+        col *= 1.0 - shadow * 0.65;
         // Мутность капли: внутри капли картинка размывается и светлеет.
         // При uHaze = 0 капля остаётся полностью прозрачной.
         if (uHaze > 0.001 && body > 0.001) {
