@@ -80,7 +80,6 @@ import com.atmosphere.engine.core.LocaleHelper
 import com.atmosphere.engine.core.MediaStorage
 import com.atmosphere.engine.core.Quality
 import com.atmosphere.engine.core.RainQuality
-import com.atmosphere.engine.core.RainStyle
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 import com.atmosphere.engine.core.VideoProbe
@@ -614,29 +613,6 @@ fun AtmosphereApp() {
                                         store.saveRain(rain)
                                     },
                                     label = { Text(stringResource(R.string.rain_quality_maximum)) }
-                                )
-                            }
-
-                            Text(
-                                stringResource(R.string.rain_style_label),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = rain.style == RainStyle.CLASSIC,
-                                    onClick = {
-                                        rain = rain.copy(style = RainStyle.CLASSIC)
-                                        store.saveRain(rain)
-                                    },
-                                    label = { Text(stringResource(R.string.rain_style_classic)) }
-                                )
-                                FilterChip(
-                                    selected = rain.style == RainStyle.MODERN,
-                                    onClick = {
-                                        rain = rain.copy(style = RainStyle.MODERN)
-                                        store.saveRain(rain)
-                                    },
-                                    label = { Text(stringResource(R.string.rain_style_modern)) }
                                 )
                             }
 

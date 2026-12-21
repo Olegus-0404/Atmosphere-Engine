@@ -1,6 +1,5 @@
 package com.atmosphere.engine
 
-import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -58,9 +57,6 @@ class AtmosphereWallpaperService : WallpaperService() {
 
         private val powerManager =
             getSystemService(Context.POWER_SERVICE) as PowerManager
-
-        private val keyguardManager =
-            getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
 
         private val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -327,7 +323,6 @@ class AtmosphereWallpaperService : WallpaperService() {
             return visible &&
                 screenOn &&
                 powerManager.isInteractive &&
-                !keyguardManager.isKeyguardLocked &&
                 surfaceHolder.surface.isValid
         }
 
