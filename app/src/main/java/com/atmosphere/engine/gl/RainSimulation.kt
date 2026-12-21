@@ -3,6 +3,7 @@ package com.atmosphere.engine.gl
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -43,6 +44,7 @@ class RainSimulation(private val density: Float) {
         var running = true
         var phaseTimer = 0f
         var trailTimer = 0f
+        var trailDrain = 1f
 
         // Индивидуальная форма.
         var aspect = 1f
@@ -239,6 +241,12 @@ class RainSimulation(private val density: Float) {
             d.y += d.vy * dt
             d.phase += dt * 5.5f
             d.x += sin(d.phase) * d.vy * dt * 0.05f
+
+            val movementFraction = (d.vy / terminal).coerceIn(0f, 1f)
+            d.trailDrain = max(
+                0.78f,
+                d.trailDrain - dt * 0.028f * movementFraction
+            )
 
             // Собирает неподвижные капли на своём пути: они плавно впитываются.
             val reach = d.r * 0.9f
@@ -523,6 +531,10 @@ class RainSimulation(private val density: Float) {
             ry *= 1f + 0.22f * sag * sag
         }
 
+        val drainScale = sqrt(d.trailDrain)
+        rx *= drainScale
+        ry *= drainScale
+
         blob(canvas, cx, cy, rx, ry, angle, skew, amount)
 
         // Боковые дольки делают контур неправильным.
@@ -588,13 +600,40 @@ class RainSimulation(private val density: Float) {
         amount: Float
     ) {
         if (rx < 0.25f || ry < 0.25f || amount <= 0.01f) return
+
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(angleRad * 57.29578f)
         canvas.skew(skew, 0f)
         canvas.scale(rx, ry)
+
         bumpPaint.alpha = (amount * 255f).toInt().coerceIn(0, 255)
-        canvas.drawCircle(0f, 0f, 1f, bumpPaint)
+
+        val phase = x * 0.013f + y * 0.009f +
+            angleRad * 1.7f + skew * 2.3f
+
+        val path = Path()
+        val segments = 48
+
+        for (i in 0 until segments) {
+            val a = (i.toFloat() / segments) * 6.2831853f
+
+            val wave =
+                1f +
+                0.13f * sin(a * 3f + phase) +
+                0.075f * sin(a * 5f - phase * 1.7f) +
+                0.045f * cos(a * 2f + phase * 0.7f) +
+                0.025f * sin(a * 7f + phase * 2.1f)
+
+            val px = cos(a) * wave
+            val py = sin(a) * wave
+
+            if (i == 0) path.moveTo(px, py)
+            else path.lineTo(px, py)
+        }
+
+        path.close()
+        canvas.drawPath(path, bumpPaint)
         canvas.restore()
     }
 }
