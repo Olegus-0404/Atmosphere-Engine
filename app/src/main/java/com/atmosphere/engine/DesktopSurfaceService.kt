@@ -221,7 +221,10 @@ private class IconEffectsView(
             val radius = size * 0.20f
 
             val save = canvas.save()
-            canvas.clipRoundRect(rect, radius, radius)
+            val clip = Path().apply {
+                addRoundRect(rect, radius, radius, Path.Direction.CW)
+            }
+            canvas.clipPath(clip)
 
             glassPaint.shader = LinearGradient(
                 rect.left, rect.top, rect.right, rect.bottom,
