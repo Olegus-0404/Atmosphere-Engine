@@ -1004,6 +1004,29 @@ fun AtmosphereApp() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
+                                stringResource(R.string.desktop_surface_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(stringResource(R.string.desktop_surface_description))
+                            Button(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.desktop_surface_open_settings))
+                            }
+                        }
+                    }
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
                                 stringResource(R.string.card_language),
                                 style = MaterialTheme.typography.titleMedium
                             )

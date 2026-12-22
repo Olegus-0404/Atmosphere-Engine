@@ -147,4 +147,10 @@
     <string name="rain_style_classic">Классический</string>
     <string name="rain_style_modern">Современный</string>
 
+
+    <string name="desktop_surface_service_name">Atmosfiks — эффекты рабочего стола</string>
+    <string name="desktop_surface_title">Эффекты на иконках и виджетах</string>
+    <string name="desktop_surface_description">Экспериментальный модуль. Включи службу Atmosfiks в настройках специальных возможностей. Диагностические рамки покажут элементы рабочего стола, координаты которых удалось обнаружить. В других приложениях слой скрывается.</string>
+    <string name="desktop_surface_open_settings">Открыть настройки специальных возможностей</string>
+
 </resources>
