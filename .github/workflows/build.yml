@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - stage26
+      - stage27
     tags:
       - 'v*'
 
