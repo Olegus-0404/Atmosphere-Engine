@@ -150,7 +150,7 @@
 
     <string name="desktop_surface_service_name">Atmosfiks — эффекты рабочего стола</string>
     <string name="desktop_surface_title">Эффекты на иконках и виджетах</string>
-    <string name="desktop_surface_description">Экспериментальный модуль. Включи службу Atmosfiks в настройках специальных возможностей. Диагностические рамки покажут элементы рабочего стола, координаты которых удалось обнаружить. В других приложениях слой скрывается.</string>
+    <string name="desktop_surface_description">Экспериментальные эффекты стекла и дождя поверх значков рабочего стола. Включи службу Atmosfiks в настройках специальных возможностей. Эффекты отображаются только на рабочем столе.</string>
     <string name="desktop_surface_open_settings">Открыть настройки специальных возможностей</string>
 
 </resources>
