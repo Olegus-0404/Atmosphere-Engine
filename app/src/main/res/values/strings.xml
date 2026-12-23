@@ -153,4 +153,24 @@
     <string name="desktop_surface_description">Экспериментальные эффекты стекла и дождя поверх значков рабочего стола. Включи службу Atmosfiks в настройках специальных возможностей. Эффекты отображаются только на рабочем столе.</string>
     <string name="desktop_surface_open_settings">Открыть настройки специальных возможностей</string>
 
+
+    <string name="tab_widgets">Виджеты</string>
+    <string name="title_widgets">Widget Studio</string>
+    <string name="widget_size_title">Размер виджета</string>
+    <string name="widget_size_description">Выбери подходящий размер. Для точной подгонки после добавления используй изменение размера в лаунчере.</string>
+    <string name="widget_add_button">Добавить на рабочий стол</string>
+    <string name="widget_pin_requested">Запрос на добавление отправлен лаунчеру.</string>
+    <string name="widget_pin_failed">Лаунчер не принял запрос на добавление.</string>
+    <string name="widget_pin_unsupported">Лаунчер не поддерживает быстрое добавление. Найди Atmosfiks в списке виджетов.</string>
+    <string name="widget_info_title">Как работает размер</string>
+    <string name="widget_info_description">Для каждого размера создан отдельный Android-виджет с собственными минимальными габаритами. Итоговый размер и положение определяет лаунчер; поддерживаемые лаунчеры позволяют растягивать виджет.</string>
+    <string name="widget_name">Atmosfiks</string>
+    <string name="widget_dimensions">%1$d × %2$d dp</string>
+    <string name="widget_label_1x1">Atmosfiks 1×1</string>
+    <string name="widget_label_2x1">Atmosfiks 2×1</string>
+    <string name="widget_label_2x2">Atmosfiks 2×2</string>
+    <string name="widget_label_4x1">Atmosfiks 4×1</string>
+    <string name="widget_label_4x2">Atmosfiks 4×2</string>
+    <string name="widget_label_4x4">Atmosfiks 4×4</string>
+
 </resources>

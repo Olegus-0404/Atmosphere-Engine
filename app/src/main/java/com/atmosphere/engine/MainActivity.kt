@@ -2,6 +2,7 @@ package com.atmosphere.engine
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -165,6 +166,7 @@ fun AtmosphereApp() {
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var importing by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
+    var widgetSize by rememberSaveable { mutableStateOf("2x2") }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
         mutableFloatStateOf(config.quality.ordinal.toFloat())
@@ -306,9 +308,10 @@ fun AtmosphereApp() {
         stringResource(R.string.tab_media),
         stringResource(R.string.tab_weather),
         stringResource(R.string.tab_graphics),
+        stringResource(R.string.tab_widgets),
         stringResource(R.string.tab_settings)
     )
-    val icons = listOf("⌂", "▣", "☂", "▦", "⚙")
+    val icons = listOf("⌂", "▣", "☂", "▦", "◫", "⚙")
 
     Scaffold(
         bottomBar = {
@@ -993,6 +996,96 @@ fun AtmosphereApp() {
                 }
 
                 4 -> {
+                    Text(
+                        stringResource(R.string.title_widgets),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.widget_size_title),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(stringResource(R.string.widget_size_description))
+
+                            listOf(
+                                listOf("1x1", "2x1"),
+                                listOf("2x2", "4x1"),
+                                listOf("4x2", "4x4")
+                            ).forEach { rowSizes ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowSizes.forEach { size ->
+                                        FilterChip(
+                                            selected = widgetSize == size,
+                                            onClick = { widgetSize = size },
+                                            label = { Text(size.replace("x", "×")) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    val provider = when (widgetSize) {
+                                        "1x1" -> Widget1x1Provider::class.java
+                                        "2x1" -> Widget2x1Provider::class.java
+                                        "2x2" -> Widget2x2Provider::class.java
+                                        "4x1" -> Widget4x1Provider::class.java
+                                        "4x2" -> Widget4x2Provider::class.java
+                                        else -> Widget4x4Provider::class.java
+                                    }
+                                    val manager = AppWidgetManager.getInstance(context)
+                                    if (manager.isRequestPinAppWidgetSupported) {
+                                        val accepted = manager.requestPinAppWidget(
+                                            ComponentName(context, provider),
+                                            null,
+                                            null
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                if (accepted) R.string.widget_pin_requested
+                                                else R.string.widget_pin_failed
+                                            ),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.widget_pin_unsupported,
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.widget_add_button))
+                            }
+                        }
+                    }
+
+                    Card {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.widget_info_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(stringResource(R.string.widget_info_description))
+                        }
+                    }
+                }
+
+                5 -> {
                     Text(
                         stringResource(R.string.title_settings),
                         style = MaterialTheme.typography.headlineMedium
