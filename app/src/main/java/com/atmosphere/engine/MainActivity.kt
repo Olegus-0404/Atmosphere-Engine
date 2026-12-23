@@ -3,6 +3,7 @@ package com.atmosphere.engine
 import android.app.Activity
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -86,6 +87,7 @@ import com.atmosphere.engine.core.RainSpawnMode
 import com.atmosphere.engine.core.SettingsStore
 import com.atmosphere.engine.core.SourceType
 import com.atmosphere.engine.core.VideoProbe
+import com.atmosphere.engine.core.WidgetMediaStore
 
 class MainActivity : ComponentActivity() {
 
@@ -167,6 +169,8 @@ fun AtmosphereApp() {
     var importing by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var widgetSize by rememberSaveable { mutableStateOf("2x2") }
+    var widgetAudioName by remember { mutableStateOf(WidgetMediaStore.pendingTitle(context)) }
+    var importingWidgetAudio by remember { mutableStateOf(false) }
     var fpsSlider by remember { mutableFloatStateOf(config.targetFps.toFloat()) }
     var qualitySlider by remember {
         mutableFloatStateOf(config.quality.ordinal.toFloat())
@@ -274,6 +278,29 @@ fun AtmosphereApp() {
                         context.getString(
                             if (ok) R.string.toast_video_selected
                             else R.string.toast_video_import_failed
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val pickWidgetAudio = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            importingWidgetAudio = true
+            Background.run {
+                val importedName = WidgetMediaStore.importAudio(context, uri)
+                Background.post {
+                    importingWidgetAudio = false
+                    widgetAudioName = importedName
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (importedName != null) R.string.widget_audio_imported
+                            else R.string.widget_audio_import_failed
                         ),
                         Toast.LENGTH_LONG
                     ).show()
@@ -1012,6 +1039,27 @@ fun AtmosphereApp() {
                             )
                             Text(stringResource(R.string.widget_size_description))
 
+                            Text(
+                                stringResource(R.string.widget_audio_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                widgetAudioName
+                                    ?: stringResource(R.string.widget_audio_not_selected)
+                            )
+                            OutlinedButton(
+                                onClick = { pickWidgetAudio.launch(arrayOf("audio/*")) },
+                                enabled = !importingWidgetAudio,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (importingWidgetAudio) R.string.btn_loading
+                                        else R.string.widget_audio_choose
+                                    )
+                                )
+                            }
+
                             listOf(
                                 listOf("1x1", "2x1"),
                                 listOf("2x2", "4x1"),
@@ -1032,6 +1080,7 @@ fun AtmosphereApp() {
                             }
 
                             Button(
+                                enabled = widgetAudioName != null,
                                 onClick = {
                                     val provider = when (widgetSize) {
                                         "1x1" -> Widget1x1Provider::class.java
@@ -1043,10 +1092,17 @@ fun AtmosphereApp() {
                                     }
                                     val manager = AppWidgetManager.getInstance(context)
                                     if (manager.isRequestPinAppWidgetSupported) {
+                                        val callbackIntent = Intent(context, WidgetPinReceiver::class.java)
+                                        val callback = PendingIntent.getBroadcast(
+                                            context,
+                                            System.currentTimeMillis().toInt(),
+                                            callbackIntent,
+                                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                                        )
                                         val accepted = manager.requestPinAppWidget(
                                             ComponentName(context, provider),
                                             null,
-                                            null
+                                            callback
                                         )
                                         Toast.makeText(
                                             context,

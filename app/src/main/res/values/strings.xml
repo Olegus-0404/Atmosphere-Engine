@@ -172,5 +172,17 @@
     <string name="widget_label_4x1">Atmosfiks 4×1</string>
     <string name="widget_label_4x2">Atmosfiks 4×2</string>
     <string name="widget_label_4x4">Atmosfiks 4×4</string>
+    <string name="widget_audio_title">Аудио для нового виджета</string>
+    <string name="widget_audio_not_selected">Сначала выбери аудиофайл. Каждый новый виджет получит выбранный трек.</string>
+    <string name="widget_audio_choose">Выбрать аудиофайл</string>
+    <string name="widget_audio_imported">Аудиофайл сохранён. Теперь добавь виджет.</string>
+    <string name="widget_audio_import_failed">Не удалось импортировать аудиофайл.</string>
+    <string name="widget_audio_not_assigned">Выбери аудио в Atmosfiks и создай виджет заново.</string>
+    <string name="widget_audio_tap_to_play">Нажми на виджет для воспроизведения</string>
+    <string name="widget_audio_playing">Воспроизводится</string>
+    <string name="widget_audio_paused">Пауза</string>
+    <string name="widget_audio_loading">Подготовка аудио…</string>
+    <string name="widget_audio_stop">Остановить</string>
+    <string name="widget_audio_channel">Воспроизведение виджетов</string>
 
 </resources>

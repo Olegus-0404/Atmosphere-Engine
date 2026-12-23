@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <uses-feature
         android:name="android.software.live_wallpaper"
         android:required="false" />
@@ -94,6 +97,15 @@
                 android:resource="@xml/atmosphere_wallpaper" />
         </service>
 
+
+        <service
+            android:name=".WidgetAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".WidgetPinReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".Widget1x1Provider"
