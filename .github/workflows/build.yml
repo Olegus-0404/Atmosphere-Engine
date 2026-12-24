@@ -8,6 +8,7 @@ on:
       - stage26
       - stage27
       - stage30
+      - stage31
     tags:
       - 'v*'
 
