@@ -33,8 +33,6 @@ object WidgetStudioStore {
     private const val WIDGET_PREFIX = "widget_design_"
     private const val KEY_PENDING_DESIGNS = "pending_design_queue"
     private const val PENDING_TTL_MS = 10 * 60 * 1000L
-    private const val KEY_PENDING_DESIGNS = "pending_design_queue"
-    private const val PENDING_TTL_MS = 10 * 60 * 1000L
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -83,87 +81,6 @@ object WidgetStudioStore {
             })
         }
         prefs(context).edit().putString(KEY_DESIGNS, array.toString()).apply()
-    }
-
-    /**
-     * Регистрирует дизайн до системного запроса закрепления.
-     * Очередь нужна потому, что Android может вызвать onUpdate раньше callback.
-     */
-    fun enqueuePending(context: Context, designId: String, size: String) {
-        if (get(context, designId) == null) return
-        synchronized(this) {
-            val p = prefs(context)
-            val old = try {
-                JSONArray(p.getString(KEY_PENDING_DESIGNS, "[]") ?: "[]")
-            } catch (_: Exception) {
-                JSONArray()
-            }
-            val now = System.currentTimeMillis()
-            val fresh = JSONArray()
-            for (i in 0 until old.length()) {
-                val item = old.optJSONObject(i) ?: continue
-                if (now - item.optLong("createdAt", 0L) <= PENDING_TTL_MS) {
-                    fresh.put(item)
-                }
-            }
-            fresh.put(JSONObject().apply {
-                put("id", designId)
-                put("size", size)
-                put("createdAt", now)
-            })
-            p.edit().putString(KEY_PENDING_DESIGNS, fresh.toString()).apply()
-        }
-    }
-
-    /** Привязывает ожидающий дизайн к только что созданному Android widgetId. */
-    fun claimPendingForWidget(context: Context, widgetId: Int, size: String) {
-        if (getForWidget(context, widgetId) != null) return
-        synchronized(this) {
-            val p = prefs(context)
-            val old = try {
-                JSONArray(p.getString(KEY_PENDING_DESIGNS, "[]") ?: "[]")
-            } catch (_: Exception) {
-                JSONArray()
-            }
-            val now = System.currentTimeMillis()
-            val kept = JSONArray()
-            var selected: String? = null
-
-            for (i in 0 until old.length()) {
-                val item = old.optJSONObject(i) ?: continue
-                val id = item.optString("id")
-                val valid = id.isNotBlank() &&
-                    now - item.optLong("createdAt", 0L) <= PENDING_TTL_MS &&
-                    get(context, id) != null
-                if (!valid) continue
-
-                if (selected == null && item.optString("size") == size) {
-                    selected = id
-                } else {
-                    kept.put(item)
-                }
-            }
-
-            p.edit().putString(KEY_PENDING_DESIGNS, kept.toString()).apply()
-            selected?.let { assignToWidget(context, it, widgetId) }
-        }
-    }
-
-    fun removePendingDesign(context: Context, designId: String) {
-        synchronized(this) {
-            val p = prefs(context)
-            val old = try {
-                JSONArray(p.getString(KEY_PENDING_DESIGNS, "[]") ?: "[]")
-            } catch (_: Exception) {
-                JSONArray()
-            }
-            val kept = JSONArray()
-            for (i in 0 until old.length()) {
-                val item = old.optJSONObject(i) ?: continue
-                if (item.optString("id") != designId) kept.put(item)
-            }
-            p.edit().putString(KEY_PENDING_DESIGNS, kept.toString()).apply()
-        }
     }
 
     /**
