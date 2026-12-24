@@ -17,6 +17,11 @@
             android:name=".MainActivity"
             android:exported="true" />
 
+        <activity
+            android:name=".WidgetVideoActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
+
         <activity-alias
             android:name=".IconDark"
             android:targetActivity=".MainActivity"

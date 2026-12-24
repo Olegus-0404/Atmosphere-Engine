@@ -69,6 +69,7 @@ object WidgetMediaStore {
     }
 
     fun getForWidget(context: Context, widgetId: Int): WidgetAudioFile? {
+        WidgetStudioStore.audioForWidget(context, widgetId)?.let { return it }
         val p = prefs(context)
         val name = p.getString("widget_" + widgetId + "_file", null) ?: return null
         val title = p.getString("widget_" + widgetId + "_title", "Аудиофайл") ?: "Аудиофайл"

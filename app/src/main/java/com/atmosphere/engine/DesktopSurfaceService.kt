@@ -26,6 +26,7 @@ class DesktopSurfaceService : AccessibilityService() {
     private var overlay: IconEffectsView? = null
     private var windowManager: WindowManager? = null
     private var homePackage: String? = null
+    private var videoOverlayController: WidgetVideoOverlayController? = null
     private val foundBounds = ArrayList<Rect>()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -40,6 +41,7 @@ class DesktopSurfaceService : AccessibilityService() {
         )?.activityInfo?.packageName
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        videoOverlayController = WidgetVideoOverlayController(this)
 
         serviceInfo = serviceInfo.apply {
             eventTypes =
@@ -65,11 +67,14 @@ class DesktopSurfaceService : AccessibilityService() {
 
     override fun onInterrupt() {
         hideOverlay()
+        videoOverlayController?.update(emptyList())
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(scanTask)
         hideOverlay()
+        videoOverlayController?.release()
+        videoOverlayController = null
         overlay?.let {
             try { windowManager?.removeView(it) } catch (_: Exception) {}
         }
@@ -104,6 +109,7 @@ class DesktopSurfaceService : AccessibilityService() {
         if (root == null || homePackage == null ||
             root.packageName?.toString() != homePackage) {
             hideOverlay()
+            videoOverlayController?.update(emptyList())
             return
         }
 
@@ -113,6 +119,9 @@ class DesktopSurfaceService : AccessibilityService() {
         val metrics = resources.displayMetrics
         collectBounds(root, metrics.widthPixels, metrics.heightPixels, 0)
         overlay?.setBounds(foundBounds)
+        val widgetVideos = ArrayList<WidgetVideoBounds>()
+        collectWidgetVideos(root, widgetVideos, 0)
+        videoOverlayController?.update(widgetVideos)
     }
 
     private fun collectBounds(
@@ -159,6 +168,28 @@ class DesktopSurfaceService : AccessibilityService() {
             val child = node.getChild(i) ?: continue
             collectBounds(child, screenWidth, screenHeight, depth + 1)
             if (foundBounds.size >= 100) break
+        }
+    }
+
+    private fun collectWidgetVideos(
+        node: AccessibilityNodeInfo,
+        out: MutableList<WidgetVideoBounds>,
+        depth: Int
+    ) {
+        if (depth > 20 || out.size >= 24) return
+        val description = node.contentDescription?.toString()
+        if (description != null && description.startsWith("atmosfiks_widget_video:")) {
+            val id = description.substringAfter("atmosfiks_widget_video:").trim()
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (id.isNotBlank() && bounds.width() > 24 && bounds.height() > 24) {
+                out.add(WidgetVideoBounds(id, Rect(bounds)))
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectWidgetVideos(child, out, depth + 1)
+            if (out.size >= 24) break
         }
     }
 
