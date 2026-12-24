@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,7 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -240,18 +239,17 @@ fun WidgetStudioScreen() {
         }
     }
 
-    val target = deleteId
-    if (target != null) {
+    if (deleteId != null) {
         AlertDialog(
             onDismissRequest = { deleteId = null },
             title = { Text("Удалить дизайн?") },
             text = { Text("Настройки и внутренние медиафайлы этого дизайна будут удалены. Уже закреплённый виджет Android может остаться на экране как пустой блок — его нужно убрать средствами лаунчера.") },
             confirmButton = {
                 TextButton(onClick = {
-                    WidgetStudioStore.delete(context, target)
+                    deleteId?.let { id -> WidgetStudioStore.delete(context, id) }
                     BaseAtmosfiksWidgetProvider.refreshAll(context)
                     designs = WidgetStudioStore.list(context)
-                    if (editingId == target) resetEditor()
+                    if (editingId == deleteId) resetEditor()
                     deleteId = null
                 }) { Text("Удалить") }
             },
