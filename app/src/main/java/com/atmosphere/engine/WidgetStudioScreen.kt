@@ -243,10 +243,24 @@ fun WidgetStudioScreen() {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(design.name, style = MaterialTheme.typography.titleMedium)
                         Text("${design.size.replace("x", "×")} · ${when (design.mediaType) { "VIDEO" -> "Видео · ${design.videoFps} FPS"; "PHOTO" -> "Фото"; else -> "Без медиа" }}${if (design.audioEnabled) " · Аудио" else ""}")
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { edit(design) }) { Text("Редактировать") }
-                            TextButton(onClick = { addWidget(context, design) }) { Text("Добавить") }
-                            TextButton(onClick = { deleteId = design.id }) { Text("Удалить") }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TextButton(
+                                onClick = { edit(design) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Изменить") }
+                            TextButton(
+                                onClick = { addWidget(context, design) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Добавить") }
+                        }
+                        OutlinedButton(
+                            onClick = { deleteId = design.id },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Удалить из сохранённых")
                         }
                     }
                 }
@@ -257,8 +271,8 @@ fun WidgetStudioScreen() {
     if (deleteId != null) {
         AlertDialog(
             onDismissRequest = { deleteId = null },
-            title = { Text("Удалить дизайн?") },
-            text = { Text("Настройки и внутренние медиафайлы этого дизайна будут удалены. Уже закреплённый виджет Android может остаться на экране как пустой блок — его нужно убрать средствами лаунчера.") },
+            title = { Text("Удалить сохранённый виджет?") },
+            text = { Text("Дизайн исчезнет из сохранённых, его привязки и больше не используемые медиафайлы будут удалены. Android не разрешает приложению самостоятельно убирать закреплённый блок с рабочего стола: если он уже размещён, удали его долгим нажатием в лаунчере.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteId?.let { id -> WidgetStudioStore.delete(context, id) }
@@ -287,6 +301,7 @@ private fun addWidget(context: Context, design: WidgetDesign) {
         Toast.makeText(context, "Этот лаунчер не поддерживает закрепление виджетов из приложения", Toast.LENGTH_LONG).show()
         return
     }
+    WidgetStudioStore.enqueuePending(context, design.id, design.size)
     val callbackIntent = Intent(context, WidgetPinReceiver::class.java).apply {
         putExtra(WidgetPinReceiver.EXTRA_DESIGN_ID, design.id)
     }
@@ -295,5 +310,6 @@ private fun addWidget(context: Context, design: WidgetDesign) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
     )
     val accepted = manager.requestPinAppWidget(ComponentName(context, provider), null, callback)
+    if (!accepted) WidgetStudioStore.removePendingDesign(context, design.id)
     Toast.makeText(context, if (accepted) "Запрос на добавление отправлен" else "Не удалось добавить виджет", Toast.LENGTH_LONG).show()
 }

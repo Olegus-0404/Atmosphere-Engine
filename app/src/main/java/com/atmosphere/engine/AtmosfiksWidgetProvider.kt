@@ -13,11 +13,21 @@ import com.atmosphere.engine.core.WidgetMediaStore
 import com.atmosphere.engine.core.WidgetStudioStore
 
 open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
+    protected open val studioSize: String? = null
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { updateWidget(context, manager, it) }
+        ids.forEach { id ->
+            if (WidgetStudioStore.getForWidget(context, id) == null) {
+                studioSize?.let { WidgetStudioStore.claimPendingForWidget(context, id, it) }
+            }
+            updateWidget(context, manager, id)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        if (WidgetStudioStore.getForWidget(context, appWidgetId) == null) {
+            studioSize?.let { WidgetStudioStore.claimPendingForWidget(context, appWidgetId, it) }
+        }
         updateWidget(context, manager, appWidgetId)
     }
 
@@ -49,7 +59,7 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_subtitle, mediaLabel)
             val bitmap = WidgetStudioStore.previewBitmap(context, design)
-            if (bitmap != null && width >= 60 && height >= 50) {
+            if (bitmap != null) {
                 views.setImageViewBitmap(R.id.widget_preview, bitmap)
                 views.setViewVisibility(R.id.widget_preview, View.VISIBLE)
             } else {
@@ -178,9 +188,9 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
     }
 }
 
-class Widget1x1Provider : BaseAtmosfiksWidgetProvider()
-class Widget2x1Provider : BaseAtmosfiksWidgetProvider()
-class Widget2x2Provider : BaseAtmosfiksWidgetProvider()
-class Widget4x1Provider : BaseAtmosfiksWidgetProvider()
-class Widget4x2Provider : BaseAtmosfiksWidgetProvider()
-class Widget4x4Provider : BaseAtmosfiksWidgetProvider()
+class Widget1x1Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "1x1" }
+class Widget2x1Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "2x1" }
+class Widget2x2Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "2x2" }
+class Widget4x1Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "4x1" }
+class Widget4x2Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "4x2" }
+class Widget4x4Provider : BaseAtmosfiksWidgetProvider() { override val studioSize = "4x4" }
