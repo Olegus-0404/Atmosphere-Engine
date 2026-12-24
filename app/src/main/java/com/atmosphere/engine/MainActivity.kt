@@ -336,9 +336,10 @@ fun AtmosphereApp() {
         stringResource(R.string.tab_weather),
         stringResource(R.string.tab_graphics),
         stringResource(R.string.tab_widgets),
+        "Темы",
         stringResource(R.string.tab_settings)
     )
-    val icons = listOf("⌂", "▣", "☂", "▦", "◫", "⚙")
+    val icons = listOf("⌂", "▣", "☂", "▦", "◫", "▤", "⚙")
 
     Scaffold(
         bottomBar = {
@@ -1027,6 +1028,21 @@ fun AtmosphereApp() {
                 }
 
                 5 -> {
+                    ThemeStudioScreen(
+                        onApplied = {
+                            config = store.load()
+                            rain = store.loadRain()
+                            media = store.loadMedia()
+                            source = store.loadSource()
+                            currentIcon = IconSwitcher.current(context)
+                            language = store.loadLanguage()
+                            fpsSlider = config.targetFps.toFloat()
+                            qualitySlider = config.quality.ordinal.toFloat()
+                        }
+                    )
+                }
+
+                6 -> {
                     Text(
                         stringResource(R.string.title_settings),
                         style = MaterialTheme.typography.headlineMedium
