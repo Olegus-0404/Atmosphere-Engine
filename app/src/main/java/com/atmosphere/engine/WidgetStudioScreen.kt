@@ -199,7 +199,6 @@ fun WidgetStudioScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
                 Text("Аудио")
                 Text(audioTitle ?: "Аудиофайл не выбран")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
