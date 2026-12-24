@@ -3,55 +3,77 @@ package com.atmosphere.engine
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
 import android.view.Gravity
+import android.view.Surface
+import android.view.SurfaceHolder
 import android.view.View
 import android.view.WindowManager
 import android.widget.VideoView
 import com.atmosphere.engine.core.WidgetStudioStore
 
- data class WidgetVideoBounds(val designId: String, val bounds: Rect)
+data class WidgetVideoBounds(val designId: String, val bounds: Rect)
 
-/** Показывает автоматическое видео поверх совпавшего виджета на рабочем столе.
- * Контроллер работает только внутри уже включённой службы специальных возможностей.
- */
 class WidgetVideoOverlayController(private val context: Context) {
-    private data class Entry(val view: VideoView, val path: String)
+    private data class Entry(val view: VideoView, val path: String, val fps: Int)
+
     private val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val entries = LinkedHashMap<String, Entry>()
 
     fun update(items: List<WidgetVideoBounds>) {
-        val wanted = LinkedHashMap<String, Pair<WidgetVideoBounds, String>>()
+        val wanted = LinkedHashMap<String, Triple<WidgetVideoBounds, String, Int>>()
+
         items.forEach { item ->
             val design = WidgetStudioStore.get(context, item.designId) ?: return@forEach
             if (design.mediaType != "VIDEO" || design.videoMode != "AUTO") return@forEach
             val fileName = design.mediaFileName ?: return@forEach
             val file = WidgetStudioStore.fileFor(context, fileName) ?: return@forEach
-            wanted[item.designId] = item to file.absolutePath
+            wanted[item.designId] = Triple(item, file.absolutePath, design.videoFps.coerceIn(1, 240))
         }
 
         (entries.keys - wanted.keys).forEach { remove(it) }
+
         wanted.forEach { (id, value) ->
-            val (item, path) = value
+            val (item, path, fps) = value
             val old = entries[id]
-            if (old != null && old.path != path) remove(id)
+            if (old != null && (old.path != path || old.fps != fps)) remove(id)
+
             val current = entries[id]
             val params = layoutParams(item.bounds)
+
             if (current == null) {
                 val view = VideoView(context)
+                view.holder.addCallback(object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            holder.surface.setFrameRate(
+                                fps.toFloat(),
+                                Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
+                            )
+                        }
+                    }
+                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                    override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+                })
                 view.setOnPreparedListener { player ->
                     player.isLooping = true
                     if (!view.isPlaying) view.start()
                 }
                 view.setOnErrorListener { _, _, _ -> true }
+
                 try {
                     manager.addView(view, params)
-                    entries[id] = Entry(view, path)
+                    entries[id] = Entry(view, path, fps)
                     view.setVideoPath(path)
                 } catch (_: Exception) {
                     try { view.stopPlayback() } catch (_: Exception) { }
                 }
             } else {
-                try { manager.updateViewLayout(current.view, params) } catch (_: Exception) { remove(id) }
+                try {
+                    manager.updateViewLayout(current.view, params)
+                } catch (_: Exception) {
+                    remove(id)
+                }
             }
         }
     }

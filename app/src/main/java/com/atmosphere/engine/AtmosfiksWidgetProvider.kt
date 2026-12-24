@@ -36,6 +36,9 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
         val views = RemoteViews(context.packageName, R.layout.atmosfiks_widget)
         val design = WidgetStudioStore.getForWidget(context, id)
+            ?: WidgetStudioStore.list(context).singleOrNull()?.also {
+                WidgetStudioStore.assignToWidget(context, it.id, id)
+            }
 
         if (design != null) {
             views.setTextViewText(R.id.widget_title, design.name)
@@ -46,7 +49,7 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_subtitle, mediaLabel)
             val bitmap = WidgetStudioStore.previewBitmap(context, design)
-            if (bitmap != null && width >= 120 && height >= 100) {
+            if (bitmap != null && width >= 60 && height >= 50) {
                 views.setImageViewBitmap(R.id.widget_preview, bitmap)
                 views.setViewVisibility(R.id.widget_preview, View.VISIBLE)
             } else {
@@ -147,8 +150,8 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_stop, context.getString(R.string.widget_audio_stop))
             views.setViewVisibility(R.id.widget_stop, if (width >= 120 && height >= 100) View.VISIBLE else View.GONE)
         } else {
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_name))
-            views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_audio_not_assigned))
+            views.setTextViewText(R.id.widget_title, "Виджет не настроен")
+            views.setTextViewText(R.id.widget_subtitle, "Открой Widget Studio и добавь сохранённый дизайн")
             val openPending = PendingIntent.getActivity(
                 context, id, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

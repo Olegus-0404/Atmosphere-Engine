@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ fun WidgetStudioScreen() {
     var audioTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var audioEnabled by rememberSaveable { mutableStateOf(false) }
     var videoMode by rememberSaveable { mutableStateOf("ON_TAP") }
+    var videoFps by rememberSaveable { mutableStateOf("30") }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun resetEditor() {
@@ -68,6 +71,7 @@ fun WidgetStudioScreen() {
         audioTitle = null
         audioEnabled = false
         videoMode = "ON_TAP"
+        videoFps = "30"
     }
 
     fun importAsset(uri: Uri, kind: String) {
@@ -110,7 +114,8 @@ fun WidgetStudioScreen() {
             audioEnabled = audioEnabled && audioFile != null,
             audioFileName = audioFile,
             audioTitle = audioTitle,
-            videoMode = videoMode
+            videoMode = videoMode,
+            videoFps = videoFps.toIntOrNull()?.coerceIn(1, 240) ?: 30
         )
         WidgetStudioStore.save(context, design)
         editingId = design.id
@@ -130,6 +135,7 @@ fun WidgetStudioScreen() {
         audioTitle = design.audioTitle
         audioEnabled = design.audioEnabled
         videoMode = design.videoMode
+        videoFps = design.videoFps.toString()
     }
 
     Column(
@@ -182,6 +188,18 @@ fun WidgetStudioScreen() {
                         Text("Автоматический цикл на рабочем столе использует службу специальных возможностей Atmosfiks. Если лаунчер не отдаёт координаты виджета, останется превью; по нажатию видео откроется отдельно.")
                     }
                 }
+                    OutlinedTextField(
+                        value = videoFps,
+                        onValueChange = { value ->
+                            if (value.length <= 3 && value.all { it.isDigit() }) videoFps = value
+                        },
+                        label = { Text("Ограничение FPS (1–240)") },
+                        supportingText = { Text("Частота кадров — подсказка Android для видеоповерхности; фактическое значение зависит от экрана и системы.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Text("Аудио")
                 Text(audioTitle ?: "Аудиофайл не выбран")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,7 +243,7 @@ fun WidgetStudioScreen() {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(design.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${design.size.replace("x", "×")} · ${when (design.mediaType) { "VIDEO" -> "Видео"; "PHOTO" -> "Фото"; else -> "Без медиа" }}${if (design.audioEnabled) " · Аудио" else ""}")
+                        Text("${design.size.replace("x", "×")} · ${when (design.mediaType) { "VIDEO" -> "Видео · ${design.videoFps} FPS"; "PHOTO" -> "Фото"; else -> "Без медиа" }}${if (design.audioEnabled) " · Аудио" else ""}")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = { edit(design) }) { Text("Редактировать") }
                             TextButton(onClick = { addWidget(context, design) }) { Text("Добавить") }

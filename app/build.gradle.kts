@@ -12,8 +12,8 @@ android {
         applicationId = "com.atmosphere.engine"
         minSdk = 26
         targetSdk = 35
-        versionCode = 67
-        versionName = "0.8.7"
+        versionCode = 68
+        versionName = "0.8.9"
     }
 
     signingConfigs {

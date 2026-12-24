@@ -21,7 +21,8 @@ data class WidgetDesign(
     val audioEnabled: Boolean = false,
     val audioFileName: String? = null,
     val audioTitle: String? = null,
-    val videoMode: String = "ON_TAP"
+    val videoMode: String = "ON_TAP",
+    val videoFps: Int = 30
 )
 
 data class WidgetMediaAsset(val fileName: String, val title: String)
@@ -74,6 +75,7 @@ object WidgetStudioStore {
                 put("audioFileName", item.audioFileName)
                 put("audioTitle", item.audioTitle)
                 put("videoMode", item.videoMode)
+                put("videoFps", item.videoFps)
             })
         }
         prefs(context).edit().putString(KEY_DESIGNS, array.toString()).apply()
@@ -169,6 +171,7 @@ object WidgetStudioStore {
                 put("mediaTitle", item.mediaTitle); put("audioEnabled", item.audioEnabled)
                 put("audioFileName", item.audioFileName); put("audioTitle", item.audioTitle)
                 put("videoMode", item.videoMode)
+                put("videoFps", item.videoFps)
             })
         }
         val editor = prefs(context).edit().putString(KEY_DESIGNS, array.toString())
@@ -195,7 +198,8 @@ object WidgetStudioStore {
         audioEnabled = optBoolean("audioEnabled", false),
         audioFileName = nullableString("audioFileName"),
         audioTitle = nullableString("audioTitle"),
-        videoMode = optString("videoMode", "ON_TAP")
+        videoMode = optString("videoMode", "ON_TAP"),
+        videoFps = optInt("videoFps", 30).coerceIn(1, 240)
     )
 
     private fun JSONObject.nullableString(key: String): String? =

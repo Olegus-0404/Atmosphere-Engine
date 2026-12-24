@@ -11,7 +11,9 @@
     <ImageView
         android:id="@+id/widget_preview"
         android:layout_width="match_parent"
-        android:layout_height="92dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="32dp"
         android:scaleType="centerCrop"
         android:contentDescription="@string/cd_media_preview"
         android:visibility="gone" />
