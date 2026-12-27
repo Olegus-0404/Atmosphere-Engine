@@ -58,12 +58,27 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
                 else -> "Виджет Atmosfiks"
             }
             views.setTextViewText(R.id.widget_subtitle, mediaLabel)
+            val isMediaWidget = design.mediaType == "VIDEO" || design.mediaType == "PHOTO"
             val bitmap = WidgetStudioStore.previewBitmap(context, design)
             if (bitmap != null) {
                 views.setImageViewBitmap(R.id.widget_preview, bitmap)
                 views.setViewVisibility(R.id.widget_preview, View.VISIBLE)
             } else {
-                views.setViewVisibility(R.id.widget_preview, View.GONE)
+                views.setViewVisibility(
+                    R.id.widget_preview,
+                    if (isMediaWidget) View.VISIBLE else View.GONE
+                )
+            }
+
+            // Фото и видео используют всю площадь виджета.
+            if (isMediaWidget) {
+                views.setViewVisibility(R.id.widget_title, View.GONE)
+                views.setViewVisibility(R.id.widget_subtitle, View.GONE)
+                views.setViewVisibility(R.id.widget_audio, View.GONE)
+                views.setViewVisibility(R.id.widget_stop, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.widget_title, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
             }
 
             val audio = WidgetStudioStore.audioForWidget(context, id)
@@ -97,7 +112,7 @@ open class BaseAtmosfiksWidgetProvider : AppWidgetProvider() {
             } else "Виджет Atmosfiks: ${design.name}"
             views.setContentDescription(R.id.widget_root, description)
 
-            if (audio != null) {
+            if (audio != null && !isMediaWidget) {
                 val toggleIntent = Intent(context, WidgetAudioService::class.java).apply {
                     action = WidgetAudioService.ACTION_TOGGLE
                     putExtra(WidgetAudioService.EXTRA_WIDGET_ID, id)

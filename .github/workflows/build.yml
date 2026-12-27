@@ -12,6 +12,7 @@ on:
       - stage32
       - stage33
       - stage34
+      - stage35
     tags:
       - 'v*'
 

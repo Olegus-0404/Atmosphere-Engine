@@ -4,16 +4,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:padding="10dp"
-    android:background="@drawable/atmosfiks_widget_background">
+    android:gravity="center"
+    android:padding="0dp"
+    android:background="@android:color/transparent">
 
     <ImageView
         android:id="@+id/widget_preview"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:minHeight="32dp"
+        android:layout_height="match_parent"
         android:scaleType="centerCrop"
         android:contentDescription="@string/cd_media_preview"
         android:visibility="gone" />
