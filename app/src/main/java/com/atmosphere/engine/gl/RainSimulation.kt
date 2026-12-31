@@ -77,6 +77,7 @@ class RainSimulation(private val density: Float) {
     ) {
         var age = 0f
         var alpha = 0.78f
+        var lifeTime = 12f
     }
 
     private val random = Random(System.nanoTime())
@@ -197,7 +198,7 @@ class RainSimulation(private val density: Float) {
             else (areaDp / 2200f * (0.15f + rain.dropAmount * 1.6f) * qualityFactor)
                 .toInt().coerceIn(20, 520)
         val maxSliders = (8 + 40 * rain.dropAmount * qualityFactor).toInt()
-        val maxTrails = (120 + 240 * qualityFactor).toInt()
+        val maxTrails = (180 + 360 * qualityFactor).toInt()
         val maxRadius = 11f * unit
 
         if (!filled) {
@@ -297,17 +298,22 @@ class RainSimulation(private val density: Float) {
                 sqrt(d.vx*d.vx + d.vy*d.vy) > 10f * density &&
                 wetTrails.size < maxTrails
             ) {
-                d.trailTimer = 0.025f + random.nextFloat() * 0.025f
-                val lean = sin(d.phase) * 0.10f
-
+                d.trailTimer = 0.018f + random.nextFloat() * 0.018f
+                val lean = sin(d.phase) * 0.13f
+                val speed = sqrt(d.vx * d.vx + d.vy * d.vy)
+                val speedRatio = (speed / terminal).coerceIn(0f, 1f)
                 wetTrails += WetTrail(
-                    x = d.x + (random.nextFloat() - 0.5f) * d.r * 0.12f,
-                    y = d.y - (d.vy / terminal) * d.r * (0.65f + random.nextFloat() * 0.2f),
-                    width = max(d.r * (0.10f + random.nextFloat() * 0.045f), density * 0.35f),
-                    length = d.r * (0.75f + random.nextFloat() * 0.35f),
+                    x = d.x - (d.vx / terminal) * d.r * 0.10f +
+                        (random.nextFloat() - 0.5f) * d.r * 0.10f,
+                    y = d.y - (d.vy / terminal) * d.r * (0.75f + random.nextFloat() * 0.25f),
+                    width = max(d.r * (0.11f + speedRatio * 0.055f + random.nextFloat() * 0.035f), density * 0.4f),
+                    length = d.r * (1.0f + speedRatio * 0.65f + random.nextFloat() * 0.35f),
                     angle = kotlin.math.atan2(-d.vx, d.vy) + lean,
-                    skew = d.skew * 0.35f
-                )
+                    skew = d.skew * 0.45f
+                ).also {
+                    it.lifeTime = 8f + random.nextFloat() * 10f
+                    it.alpha = 0.62f + random.nextFloat() * 0.20f
+                }
             }
 
             if (d.x < -d.r*4f || d.x > width+d.r*4f ||
@@ -324,7 +330,7 @@ class RainSimulation(private val density: Float) {
             val w = wetTrails[i]
             w.age += dt
 
-            if (w.age >= 1f) {
+            if (w.age >= w.lifeTime) {
                 val count = 2 + random.nextInt(3)
                 repeat(count) { index ->
                     if (trails.size < maxTrails * 2) {
@@ -485,7 +491,8 @@ class RainSimulation(private val density: Float) {
     }
 
     private fun drawWetTrail(canvas: Canvas, w: WetTrail, inv: Float) {
-        val fade = (1f - w.age).coerceIn(0f, 1f) * w.alpha
+        val remaining = (1f - w.age / w.lifeTime).coerceIn(0f, 1f)
+        val fade = remaining * remaining * w.alpha
         if (fade <= 0.01f) return
 
         val x = w.x * inv
@@ -545,7 +552,8 @@ class RainSimulation(private val density: Float) {
         var ry = r / sqrt(aspect)
 
         // Кратковременная деформация при срыве и слиянии.
-        val squash = d.deform * sin(d.deformPhase) * (if (slider) 0.2f else 1f) * (if (detailed) 0.05f else 1f)
+        val squash = d.deform * sin(d.deformPhase) *
+            (if (slider) 0.32f else 1f) * (if (detailed) 0.32f else 1f)
         rx *= 1f - 0.5f * squash
         ry *= 1f + squash
 
@@ -558,13 +566,14 @@ class RainSimulation(private val density: Float) {
             speedFraction = (sqrt(d.vx * d.vx + d.vy * d.vy) / terminal)
                 .coerceIn(0f, 1f)
 
-            // Стекущая капля остаётся почти круглой.
-            val stretch = 1f + (if (detailed) 0.008f else 0.07f) * speedFraction
+            // Деформация вдоль направления движения.
+            val stretch = 1f + (if (detailed) 0.42f else 0.30f) * speedFraction
             ry *= stretch
             rx /= sqrt(stretch)
-            val lean = sin(d.phase) * (if (detailed) 0.004f else 0.035f) * speedFraction
-            angle = lean + d.angle * (1f - speedFraction) * if (detailed) 0.025f else 0.12f
-            skew = d.skew * (if (detailed) 0.015f else 0.14f) * (1f - speedFraction) + lean * 0.12f
+            val velocityAngle = kotlin.math.atan2(-d.vx, d.vy)
+            val lean = sin(d.phase) * 0.045f * speedFraction
+            angle = velocityAngle + lean + d.angle * (1f - speedFraction) * 0.08f
+            skew = d.skew * 0.20f * (1f - speedFraction) + lean * 0.30f
         } else if (d.threshold > 0f) {
             // Крупная неподвижная капля слегка оседает под своим весом.
             val sag = (d.r / d.threshold).coerceIn(0f, 1f)
@@ -583,10 +592,23 @@ class RainSimulation(private val density: Float) {
             canvas.drawOval(-rx, -ry, rx, ry, bumpPaint)
             canvas.restore()
         } else {
+            if (slider && speedFraction > 0.12f) {
+                val tailStrength = speedFraction.coerceIn(0f, 1f)
+                blob(
+                    canvas,
+                    cx + kotlin.math.sin(angle) * ry * 0.66f,
+                    cy - kotlin.math.cos(angle) * ry * 0.66f,
+                    rx * (0.30f + tailStrength * 0.12f),
+                    ry * (0.42f + tailStrength * 0.48f),
+                    angle, skew * 0.65f,
+                    amount * (0.48f + tailStrength * 0.22f),
+                    if (detailed) 0.30f else 0.42f
+                )
+            }
             blob(
                 canvas, cx, cy, rx, ry, angle, skew, amount,
                 if (detailed) (0.10f + shapeIrregularity * 0.55f)
-                else if (slider) 0.28f else 1f
+                else if (slider) 0.42f else 1f
             )
         }
 
